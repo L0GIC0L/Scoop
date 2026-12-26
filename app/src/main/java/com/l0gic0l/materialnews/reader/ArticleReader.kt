@@ -14,7 +14,7 @@ object ArticleReader {
     private const val LEAST = 60
 
     /** What stands between the paragraphs and does not belong to them. */
-    private const val JUNK = "script,style,noscript,form,button,input,iframe,object,embed,svg,nav,aside,[aria-hidden=true],[class*=newsletter],[class*=related-],[class*=promo],[class*=social-share],[id*=google_ads],[class*=ad-slot],[class*=advert]"
+    private const val JUNK = "script,style,noscript,form,button,input,iframe,object,embed,svg,nav,aside,[aria-hidden=true],[class*=newsletter],[class*=related-],[class*=promo],[class*=social-share],[id*=google_ads],[class*=ad-slot],[class*=advert],[class*=hide-caption],[class*=toggle-caption]"
     private val NOISE = Regex("^(advertisement|advert|ad|sponsored|read more|read more:.*|related:.*|sign up( for| to).*|subscribe.*newsletter.*|share this.*|follow us.*|click here.*|skip (past|ad|advertisement).*|continue reading.*|story continues below.*|getty images|image source.*|copyright .*)$", RegexOption.IGNORE_CASE)
 
     fun read(html: String, url: String): Article? {
@@ -110,6 +110,9 @@ object ArticleReader {
     /** Said to those who cannot see the picture. */
     private val CAPTION = Regex("^Image caption,\\s*")
 
+    /** What a headline says, whichever quotes and spaces it is written with. */
+    private fun letters(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
+
     private fun name(url: String) = url.substringBefore('?').substringAfterLast('/')
 
     private fun fromSet(set: String): String? = set.split(Regex(",\\s+")).map { it.trim().split(Regex("\\s+")) }.filter { it[0].isNotBlank() }
@@ -122,7 +125,7 @@ object ArticleReader {
             when (b.kind) {
                 BlockKind.IMAGE -> seen.add(name(b.image!!))
                 BlockKind.RULE -> true
-                else -> !NOISE.matches(b.text) && !(i < 4 && b.kind == BlockKind.HEADING && b.text.equals(title, true)) && (b.text.length < 40 || seen.add(b.text))
+                else -> !NOISE.matches(b.text) && !(i < 4 && b.kind == BlockKind.HEADING && b.text.length > 3 && letters(title).startsWith(letters(b.text))) && (b.text.length < 40 || seen.add(b.text))
             }
         }
         // A rule or a heading with nothing after it has lost what it was for.

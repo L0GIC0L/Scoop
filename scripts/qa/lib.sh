@@ -112,14 +112,22 @@ size() {
 scroll_down() { adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 400; sleep 1.5; }
 back() { adb shell input keyevent 4; sleep 1.5; }
 
-# Scrolls down until $1 is on screen.
+# Scrolls down until $1 is on screen and clear of the bar that floats over the end of the page, or the page ends.
 scroll_to() {
+  local y last=-1
   for _ in $(seq 1 12); do
     dump
-    find_node "$@" >/dev/null && return 0
+    if xy=$(find_node "$@"); then
+      y=${xy#* }
+      [ "$y" -lt $((H * 8 / 10)) ] || [ "$y" = "$last" ] && return 0
+      last=$y
+    fi
     scroll_down
   done
 }
+
+# Android before 9 gives the first text field the focus when a page is touched for the first time after adb had the keys.
+no_keyboard() { if adb shell dumpsys input_method | grep -q "mInputShown=true"; then log "the keyboard goes away"; back; fi; }
 
 app_log() {
   PID=$(adb shell pidof -s "$PKG" | tr -d '\r')

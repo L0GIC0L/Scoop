@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -115,9 +116,20 @@ internal fun PageScaffold(
         },
     ) { padding ->
         Box {
-            PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize())
+            PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize().then(if (LocalBarBelow.current > 0.dp) Modifier else Modifier.fadingSides()))
             UnderBars(padding, content)
         }
+    }
+}
+
+/** Lets what is drawn run out into the background at both sides, for a page that has something else beside it. */
+@Composable
+private fun Modifier.fadingSides(): Modifier {
+    val edge = MaterialTheme.colorScheme.background
+    return drawWithContent {
+        drawContent()
+        val part = (56.dp.toPx() / size.width).coerceAtMost(0.5f)
+        drawRect(Brush.horizontalGradient(0f to edge, part to edge.copy(alpha = 0f), 1 - part to edge.copy(alpha = 0f), 1f to edge))
     }
 }
 

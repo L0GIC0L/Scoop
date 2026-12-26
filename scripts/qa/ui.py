@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads a uiautomator dump.
 
-  ui.py find FILE TARGET [--contains]   centre "x y" of the first node whose text or content
+  ui.py find FILE TARGET [--contains]   centre "x y" of the first visible node whose text or content
                                         description is TARGET (or contains it, in any case)
   ui.py summary FILE                    one line per node with text or a description
 """
@@ -21,6 +21,9 @@ def centre(bounds):
 
 def find(path, target, contains):
     for n in nodes(path):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+        if x2 <= x1 or y2 <= y1:
+            continue  # scrolled out of sight
         for attr in ("text", "content-desc"):
             value = n.get(attr) or ""
             if value == target or (contains and target.lower() in value.lower()):

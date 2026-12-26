@@ -28,6 +28,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -139,6 +141,16 @@ class ScreensTest {
         compose.onNodeWithText("Search topics and publishers").assertIsDisplayed()
         compose.onNodeWithText("What do you like to read?").assertDoesNotExist()
     }
+
+    /** Touching anything else must not bring up the keyboard. */
+    @Test fun choosingWhatOneLikesDoesNotStartTyping() {
+        start(AppState(still))
+        compose.onNodeWithText("Technology").performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    @Test @Config(sdk = [26]) fun choosingWhatOneLikesOnAnOldPhone() = choosingWhatOneLikesDoesNotStartTyping()
 
     @Test fun aStoryOpensWithoutItsPageAndClosesAgain() {
         start()

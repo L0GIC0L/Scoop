@@ -19,6 +19,8 @@ adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
 expect "What do you like to read?"
 tap "Technology"
 shot 01-welcome
+no_keyboard
+scroll_to "Done"
 tap "Done"
 expect "Your briefing" && shot 02-for-you
 scroll_down; scroll_down; shot 03-picks
@@ -29,7 +31,7 @@ read=0
 for n in 1 2 3; do
   open_at home
   # The page is where it was left.
-  for _ in 1 2 3; do adb shell input swipe $((W / 2)) $((H * 4 / 10)) $((W / 2)) $((H * 6 / 10)) 100; done; sleep 2
+  for _ in 1 2 3; do adb shell input swipe $((W / 2)) $((H * 4 / 10)) $((W / 2)) $((H * 6 / 10)) 300; done; sleep 2
   tap "$n" || continue
   for _ in $(seq 1 15); do sleep 1; dump && find_node "min read" --contains >/dev/null && read=1 && break; done
   [ $read = 1 ] && break
@@ -53,7 +55,7 @@ open_at saved; shot 08-saved
 tap "Headlines"; sleep 2; shot 09-headlines
 tap "World"; sleep 2; shot 10-world
 open_at search
-adb shell input text "climate"; sleep 6
+for c in c l i m a t e; do adb shell input text $c; sleep 0.4; done; sleep 6
 expect "Follow climate" && tap "Follow climate"
 shot 11-search
 back; open_at following; sleep 3; shot 12-following
