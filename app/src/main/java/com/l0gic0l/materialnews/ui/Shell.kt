@@ -216,7 +216,8 @@ private class Asked(val story: Story, val cluster: Cluster?)
 private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     val room = LocalRoom.current
     val nav = rememberNavController()
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val here = nav.currentBackStackEntryAsState().value
+    val route = here?.destination?.route
     var spot by rememberSaveable { mutableStateOf(Spot.FOR_YOU) }
     LaunchedEffect(route) { Spot.entries.firstOrNull { it.route == route }?.let { spot = it } }
     val reading by app.reading.collectAsStateWithLifecycle()
@@ -224,6 +225,9 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     var last by remember { mutableStateOf<Story?>(null) }
     SideEffect { reading?.let { last = it } }
     var asked by remember { mutableStateOf<Asked?>(null) }
+    // Beside each other, what was opened last goes first on back: a page that was opened since the story was, and then the story.
+    val openedOn = remember(reading?.url) { here?.id }
+    val later = here != null && here.id != openedOn && route !in TABS
     val messages = remember { SnackbarHostState() }
     val motion = rememberScreenMotion()
     val browser = LocalUriHandler.current
@@ -281,7 +285,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
         }) {
             val taken = if (rail) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
             Box(Modifier.fillMaxSize().then(taken).onPlaced { start = it.positionInParent() }) {
-                Halves(reading != null, app::close, motion, pages = { m, visible ->
+                Halves(reading != null, pair && later, app::close, motion, pages = { m, visible ->
                     CompositionLocalProvider(LocalBarBelow provides if (rail) 0.dp else BAR) {
                         Box(m) {
                             Pages(nav, motion) {
@@ -393,10 +397,10 @@ private fun SpotIcon(spot: Spot, chosen: Boolean) {
 /**
  * The pages, and the reader over them or beside them. What is in the reader stays there while it leaves. Over the pages
  * it comes and goes like any other screen, see [ScreenMotion], and the back gesture takes it along with the finger.
- * Beside them it is a panel that slides in from the end. Without a story the pages have the whole window.
+ * Beside them it is a panel that slides in from the end, and back is not for it while a page was opened [later]. Without a story the pages have the whole window.
  */
 @Composable
-private fun Halves(open: Boolean, onClose: () -> Unit, motion: ScreenMotion, pages: @Composable (Modifier, visible: Boolean) -> Unit, reader: @Composable (Modifier) -> Unit) {
+private fun Halves(open: Boolean, later: Boolean, onClose: () -> Unit, motion: ScreenMotion, pages: @Composable (Modifier, visible: Boolean) -> Unit, reader: @Composable (Modifier) -> Unit) {
     val room = LocalRoom.current
     val pair = room.pair
     var origin by remember { mutableStateOf<Offset?>(null) }
@@ -434,7 +438,7 @@ private fun Halves(open: Boolean, onClose: () -> Unit, motion: ScreenMotion, pag
         // Set up when the story opens, so it goes before what the pages do on back. The web page in the reader comes after it, and goes first.
         val scope = rememberCoroutineScope()
         if (open) {
-            PredictiveBackHandler { progress ->
+            PredictiveBackHandler(!later) { progress ->
                 try {
                     progress.collect { seek.seekTo(it.progress * if (pair) ScreenMotion.HELD_BESIDE else ScreenMotion.HELD, false) }
                     onClose()

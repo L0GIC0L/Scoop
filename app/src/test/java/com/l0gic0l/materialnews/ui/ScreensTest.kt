@@ -366,6 +366,35 @@ class ScreensTest {
         assertTrue("the page takes it back", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right == whole)
     }
 
+    /** Beside each other, what was opened last goes first. */
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedBackTakesWhatWasOpenedLast() {
+        start()
+        // A story from another app, opened over a page that was itself just opened.
+        compose.runOnUiThread { opening.value = Opening(screen = "following") }
+        compose.waitForIdle()
+        compose.runOnUiThread { opening.value = Opening(story = "https://news.example.com/volcano") }
+        untilShown("min read")
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+        tab("Following").assertIsSelected()
+        go("For you")
+        // A page that is opened beside a story.
+        lead().performClick()
+        untilShown("min read")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Look").performClick()
+        compose.waitForIdle()
+        back()
+        compose.onNodeWithTag("reader").assertExists()
+        compose.onNodeWithText("Search settings").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("reader").assertExists()
+        lead().assertExists()
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+    }
+
     @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedOnOtherPaper() {
         start(used.copy(prefs = still.copy(theme = ThemeMode.LIGHT, paper = Paper.GRAY)))
         bars(top = 99, bottom = 54)

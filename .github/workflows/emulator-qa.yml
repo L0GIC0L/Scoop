@@ -73,6 +73,21 @@ jobs:
         if: failure()
         run: sudo dmesg | grep -iE "out of memory|killed process|segfault|trap" | tail || true
 
+      - name: What was on the screen when something was not found
+        if: failure()
+        # In the log, as there may be no room in the store below. Each line is a small picture in base64.
+        run: |
+          pip install -q pillow --break-system-packages
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("qa-output/fail-*.png")):
+              try: im = Image.open(f).convert("RGB")
+              except Exception: continue
+              im.thumbnail((700, 700)); b = io.BytesIO(); im.save(b, "JPEG", quality=55)
+              print("PIC", os.path.basename(f), base64.b64encode(b.getvalue()).decode())
+          PY
+
       - uses: actions/upload-artifact@v6
         # The account shares one small store for these. When that is full, the checks themselves still count.
         continue-on-error: true

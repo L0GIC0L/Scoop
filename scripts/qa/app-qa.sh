@@ -63,7 +63,7 @@ back; open_at following; sleep 3; shot 12-following
 # Another app shares an address.
 adb shell am start -a android.intent.action.SEND -t text/plain -n "$PKG/$CODE.MainActivity" --es android.intent.extra.TEXT "https://en.wikipedia.org/wiki/Newspaper" >/dev/null
 expect "min read" --contains && shot 13-shared
-back
+tap "Close"
 
 open_at home; tap "Settings"
 expect "Search settings" && shot 14-settings
