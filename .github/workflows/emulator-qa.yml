@@ -81,18 +81,3 @@ jobs:
           name: qa-${{ matrix.device }}-${{ matrix.api }}
           retention-days: 3
           path: qa-output
-
-      # TEMPORARY: while the store is full, the pictures go through the log.
-      - name: Pictures
-        if: always()
-        run: |
-          pip install -q pillow --break-system-packages
-          python3 - <<'PY'
-          import base64, glob, io, os
-          from PIL import Image
-          for f in sorted(glob.glob("qa-output/*.png")):
-              try: im = Image.open(f).convert("RGB")
-              except Exception: continue
-              im.thumbnail((900, 900)); b = io.BytesIO(); im.save(b, "JPEG", quality=60)
-              print("PIC", os.path.basename(f), base64.b64encode(b.getvalue()).decode())
-          PY
