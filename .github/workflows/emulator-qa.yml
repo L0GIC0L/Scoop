@@ -43,7 +43,10 @@ jobs:
 
       # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
       - name: Build release APK
-        run: ./gradlew assembleRelease -PdebugSigned
+        run: |
+          ./gradlew assembleRelease -PdebugSigned
+          # It would keep gigabytes that the emulator needs.
+          ./gradlew --stop
 
       # Hardware acceleration for the emulator.
       - name: Enable KVM

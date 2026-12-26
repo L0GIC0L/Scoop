@@ -168,6 +168,19 @@ class ScreensTest {
         shot("phone_search")
     }
 
+    /** Letter by letter, as people type, so that searches are given up and begun anew. */
+    @Test fun searchingWhileTyping() {
+        start()
+        compose.runOnUiThread { opening.value = Opening(screen = "search") }
+        compose.waitForIdle()
+        for (c in "climate") { compose.onNode(hasSetTextAction()).performTextInput("$c"); compose.mainClock.advanceTimeBy(700); compose.waitForIdle() }
+        compose.onNodeWithText("Follow climate").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Following climate").assertExists()
+    }
+
+    @Test @Config(sdk = [26]) fun searchingOnAnOldPhone() = searchingWhileTyping()
+
     @Test fun settingsAndTheirPages() {
         start()
         compose.onNodeWithContentDescription("Settings").performClick()

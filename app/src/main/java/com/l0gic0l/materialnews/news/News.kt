@@ -120,8 +120,8 @@ class News(
         shelf = Shelf((shelf.feeds + answers).filterKeys { it in wanted })
         if (answers.isNotEmpty()) withContext(io) { store.write(SHELF, Shelf.serializer(), shelf) }
         sort()
-        // One silent publisher among many is no news.
-        _status.value = Status(false, if (answers.isEmpty()) words(problem) else null, shelf.feeds.values.maxOfOrNull { it.at } ?: 0)
+        // One silent publisher among many is no news, also when it was the only one that was asked again.
+        _status.value = Status(false, if (answers.isEmpty() && due.size * 2 > feeds.size) words(problem) else null, shelf.feeds.values.maxOfOrNull { it.at } ?: 0)
     }
 
     private suspend fun read(url: String, name: String?, id: String?, topic: Topic?): Feed? {

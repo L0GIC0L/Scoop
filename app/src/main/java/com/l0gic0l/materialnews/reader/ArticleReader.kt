@@ -3,6 +3,7 @@ package com.l0gic0l.materialnews.reader
 import com.l0gic0l.materialnews.news.Links
 import net.dankito.readability4j.Readability4J
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
@@ -29,19 +30,61 @@ object ArticleReader {
         val lead = doc.selectFirst("meta[property=og:image]")?.absUrl("content")?.takeIf(Links::isWeb)
         // Finding the text takes the page apart, so this is read first.
         val headings = doc.select("h1").map { it.text().trim() }
+        val whole = container(doc)?.clone()
         val found = runCatching { Readability4J(url, doc).parse() }.getOrNull() ?: return null
-        val body = found.articleContent ?: return null
+        val picked = found.articleContent ?: return null
+        // It picks the box with the most text, and can miss the paragraphs before it where a page puts them in boxes of their own.
+        val body = whole?.takeIf { w -> misses(picked, w) }?.also(::strip) ?: picked
         body.select(JUNK).remove()
         val blocks = Blocks(url).apply { take(body) }.done()
         // The title of a page often ends with the name of the site; its first heading does not.
         val named = (found.title ?: doc.title()).trim()
-        val title = headings.firstOrNull { it.length > 10 && named.startsWith(it, true) } ?: named
+        val title = headings.firstOrNull { it.length > 3 && named.startsWith(it, true) && (it.length > 10 || named.drop(it.length).trimStart().firstOrNull()?.isLetterOrDigit() != true) } ?: named
         val clean = tidy(blocks, title)
         if (clean.sumOf { b -> b.text.split(' ').size } < LEAST) return null
         val pictured = clean.take(4).any { it.kind == BlockKind.IMAGE }
         val all = if (!pictured && lead != null && clean.none { it.image?.let(::name) == name(lead) }) listOf(Block(BlockKind.IMAGE, image = lead)) + clean else clean
         val byline = found.byline?.replace(Regex("\\s+"), " ")?.trim()?.removePrefix("By ")?.removePrefix("by ")?.takeIf { it.isNotEmpty() && it.length < 100 }
         return Article(title, byline, all)
+    }
+
+    /** What a page itself says is its story, if it says so of one part only. */
+    private fun container(doc: Document): Element? =
+        listOf("[itemprop=articleBody]", "article", "main").firstNotNullOfOrNull { q -> doc.select(q).singleOrNull() }
+
+    /** The paragraphs that tell something: long enough, and more than links. */
+    private fun paragraphs(e: Element): List<String> = e.select("p").filter { p -> p.closest("$JUNK,footer,header,figure") == null }
+        .filter { p -> p.text().length > 60 && p.select("a").sumOf { it.text().length } * 2 < p.text().length }.map { it.text() }
+
+    /** Whether [picked] starts later than the story in [whole] does, or lacks a good part of it. */
+    private fun misses(picked: Element, whole: Element): Boolean {
+        val all = paragraphs(whole)
+        val text = picked.text()
+        val first = all.indexOfFirst { it in text }
+        val lost = all.filter { it !in text }.sumOf { it.length }
+        return first >= 0 && all.size >= 3 && (first > 0 || lost * 6 > all.sumOf { it.length })
+    }
+
+    /** Takes out of the whole part of a page what stands around the story: names, dates, and lists of other stories. */
+    private fun strip(e: Element) {
+        e.select("header,footer").remove()
+        e.select("h1").remove()
+        val from = e.select("p").firstOrNull { it.text().length > 60 }
+        for (t in e.select("span,time,address,p,ul,ol,a")) {
+            if (t === from || t.selectFirst("img") != null) continue
+            val text = t.text()
+            val links = if (t.normalName() == "a") text.length else t.select("a").sumOf { it.text().length }
+            val before = from != null && t.closest("p,figure,h2,h3") == null && text.length < 60 && t.isBefore(from)
+            if (before || t.normalName() != "a" && text.isNotEmpty() && links * 10 > text.length * 9) t.remove()
+        }
+    }
+
+    /** Whether this comes before [other] in the page, and is not around it. */
+    private fun Element.isBefore(other: Element): Boolean {
+        val mine = generateSequence(this) { it.parent() }.toList().asReversed()
+        val its = generateSequence(other) { it.parent() }.toList().asReversed()
+        val fork = mine.indices.firstOrNull { it >= its.size || mine[it] !== its[it] } ?: return false
+        return fork < its.size && mine[fork].siblingIndex() < its[fork].siblingIndex()
     }
 
     private fun name(url: String) = url.substringBefore('?').substringAfterLast('/')

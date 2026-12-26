@@ -149,7 +149,7 @@ begin() {
 check_log() {
   adb logcat -b crash -d >"$OUT/crash.txt"
   if app_log; then log "app still running (pid $PID)"; else fail "app is not running at the end"; fi
-  if grep -q "$PKG" "$OUT/crash.txt"; then fail "crash in the crash buffer"; fi
+  if grep -q "$PKG" "$OUT/crash.txt"; then fail "crash in the crash buffer"; cat "$OUT/crash.txt"; fi
   if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding"; fi
   adb shell dumpsys gfxinfo "$PKG" | head -n 40 >"$OUT/gfxinfo.txt"
 }

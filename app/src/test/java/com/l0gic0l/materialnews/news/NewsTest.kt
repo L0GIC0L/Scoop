@@ -104,6 +104,16 @@ class NewsTest {
         assertEquals("Iceland", n.state.value.follows.single().words)
     }
 
+    @Test fun oneSilentPublisherIsNoProblem() = runTest {
+        val n = news()
+        n.refresh()
+        val own = Source("own:x", "Quiet", "quiet.example.com", mapOf(Topic.TOP to "https://quiet.example.com/feed"), own = true)
+        n.update { copy(own = listOf(own), switched = mapOf(own.id to true)) }
+        n.refresh()
+        assertEquals("https://quiet.example.com/feed", web.asked.last())
+        assertNull(n.status.value.problem)
+    }
+
     @Test fun errorsInWords() {
         assertEquals("The site answered with error 403", News.words(WebError(403)))
         assertEquals("No connection", News.words(UnknownHostException()))
