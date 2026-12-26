@@ -14,6 +14,16 @@ what_happened() {
 }
 # Nothing after this could succeed, and every step would wait its full time for it.
 alive() { adb get-state >/dev/null 2>&1 || { log "FAIL: the emulator is gone"; exit 1; }; }
+# On a fresh emulator Google Play services renews itself, and Android then ends every app that is tied to its fonts. That
+# is no fault of the app, so it is told and the app started again. An app that ended for any other reason stays gone.
+still_there() {
+  adb shell pidof -s "$PKG" >/dev/null && return
+  adb shell dumpsys activity exit-info "$PKG" 2>/dev/null | grep "process=$PKG " | head -n 1 | grep -q "DEPENDENCY DIED" || return
+  log "Android ended the app along with Google Play services, so it is started again"
+  adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
+}
+# Whether the app is tied to the fonts of Google Play services now.
+ties() { log "ties to the fonts of Google Play services $1:"; adb shell dumpsys activity providers | grep "FontsProvider" -A 25 | grep "$PKG" | head -n 3 | tee -a "$OUT/steps.txt"; }
 # A failed dump (common while something moves) still exits 0 and leaves the last file behind, so both
 # copies are removed first and success is read from what uiautomator prints.
 dump() {
@@ -61,6 +71,7 @@ frames() {
 
 # Taps the node whose text or description is $1 (pass --contains to match part of it).
 tap() {
+  still_there
   for _ in $(seq 1 15); do
     alive
     dump
@@ -79,6 +90,7 @@ tap() {
 
 # Waits until $1 is on screen.
 expect() {
+  still_there
   for _ in $(seq 1 25); do
     alive
     dump

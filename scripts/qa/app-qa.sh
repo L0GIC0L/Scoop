@@ -43,9 +43,11 @@ if [ $read = 1 ]; then
   shot 04-reader
   tap "Save"
   scroll_down; shot 05-reader-further
+  ties "before a web page"
   tap "Web"
   sleep 15
   shot 06-web
+  ties "on a web page"
   scroll_down; sleep 2; shot 07-web-further
   back
 else fail "none of the first three stories could be read"; fi
