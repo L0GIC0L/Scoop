@@ -17,8 +17,10 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SportsBasketball
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,15 +28,26 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +76,7 @@ val Topic.icon: ImageVector get() = when (this) {
     Topic.WORLD -> Icons.Rounded.Public
     Topic.BUSINESS -> Icons.Rounded.AccountBalance
     Topic.TECHNOLOGY -> Icons.Rounded.Memory
+    Topic.LINUX -> Icons.Rounded.Terminal
     Topic.SCIENCE -> Icons.Rounded.Biotech
     Topic.HEALTH -> Icons.Rounded.HealthAndSafety
     Topic.SPORTS -> Icons.Rounded.SportsBasketball
@@ -95,33 +109,59 @@ fun SourceLine(story: Story, modifier: Modifier = Modifier, mark: Boolean = true
     }
 }
 
-/** Whether there is a picture to show for [story]. */
+/** Whether [story] gets a picture. One without any gets a drawn one, unless pictures are switched off or have to wait for Wi-Fi. */
 @Composable
-fun hasPicture(story: Story): Boolean = story.image != null && LocalPictures.current
+fun hasPicture(): Boolean = LocalPictures.current
 
-/** A picture from the web; [onGone] is called if there is none after all. */
+/** A picture from the web; [onGone] is called if there is none after all, or if it is far too small for its place. */
 @Composable
-fun WebPicture(url: String, modifier: Modifier, shape: Shape, name: String? = null, scale: ContentScale = ContentScale.Crop, onGone: () -> Unit = {}) {
+fun WebPicture(url: String, modifier: Modifier, shape: Shape, name: String? = null, scale: ContentScale = ContentScale.Crop, paper: Color = MaterialTheme.colorScheme.surfaceContainerHighest, onGone: () -> Unit = {}) {
     val context = LocalContext.current
+    var width by remember { mutableIntStateOf(0) }
     AsyncImage(
         remember(url) { ImageRequest.Builder(context).data(url).crossfade(true).build() }, name,
-        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentScale = scale, onError = { onGone() },
+        modifier.onSizeChanged { width = it.width }.clip(shape).background(paper), contentScale = scale,
+        onSuccess = { if (it.result.image.width * STRETCH < width) onGone() }, onError = { onGone() },
     )
 }
 
-/** The picture of a story, or its section's symbol where there is none or it did not come. */
+/** A picture stretched to more than this many times its size is a blur. */
+private const val STRETCH = 5
+
+/** The picture of a story. Until it is there, and if it never comes, there is a drawn one. */
 @Composable
 fun StoryPicture(story: Story, modifier: Modifier, shape: Shape) {
     var gone by remember(story.image) { mutableStateOf(false) }
     val url = story.image
-    if (url != null && !gone && LocalPictures.current) WebPicture(url, modifier, shape) { gone = true }
-    else {
-        val topic = story.topic ?: Topic.TOP
-        val c = tint(topic.turn)
-        Box(modifier.clip(shape).background(c.container), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(topic.icon, null, Modifier.fillMaxSize(0.36f), tint = c.onContainer.copy(alpha = 0.7f))
-        }
+    Box(modifier.clip(shape)) {
+        DrawnPicture(story, Modifier.fillMaxSize())
+        if (url != null && !gone && LocalPictures.current) WebPicture(url, Modifier.fillMaxSize(), RectangleShape, paper = Color.Transparent) { gone = true }
     }
+}
+
+/** A picture made on the phone: the symbol of the section over large soft shapes, whose kind, place and color the address of the story picks. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DrawnPicture(story: Story, modifier: Modifier) {
+    val topic = story.topic ?: Topic.TOP
+    val seed = story.url.hashCode()
+    val c = tint(topic.turn + (seed.mod(7) - 3) * 8f)
+    val kinds = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.Flower, MaterialShapes.Cookie6Sided, MaterialShapes.SoftBurst, MaterialShapes.Circle, MaterialShapes.Pill)
+    val large = kinds[seed.mod(kinds.size)].toShape()
+    val small = kinds[(seed / 11).mod(kinds.size)].toShape()
+    val left = (seed / 5).mod(2) == 0
+    val high = (seed / 3).mod(2) == 0
+    Box(
+        modifier.background(Brush.linearGradient(listOf(c.container, lerp(c.container, c.strong, 0.4f)))).clipToBounds().drawBehind {
+            fun put(shape: Shape, part: Float, x: Float, y: Float, alpha: Float) {
+                val side = size.maxDimension * part
+                translate(size.width * x - side / 2, size.height * y - side / 2) { drawOutline(shape.createOutline(Size(side, side), layoutDirection, this), c.onContainer, alpha) }
+            }
+            put(large, 0.8f, if (left) 0.1f else 0.9f, if (high) 0.15f else 0.85f, 0.10f)
+            put(small, 0.42f, if (left) 0.88f else 0.12f, if (high) 0.9f else 0.1f, 0.14f)
+        },
+        contentAlignment = Alignment.Center,
+    ) { Icon(topic.icon, null, Modifier.fillMaxSize(0.42f), tint = c.onContainer.copy(alpha = 0.85f)) }
 }
 
 /** Offers the address of [story] to other apps. */

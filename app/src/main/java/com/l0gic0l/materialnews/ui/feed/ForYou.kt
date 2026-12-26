@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -88,8 +88,10 @@ fun ForYouScreen(app: Model, go: Ways) {
         actions = { IconButton(go.settings) { Icon(Icons.Rounded.Settings, "Settings") } },
     ) { m ->
         Refreshing(status.loading, { app.refresh() }, m) {
-            val biggest = edition.topics[Topic.TOP].orEmpty().take(5)
-            val shown = biggest.map { it.id }.toSet()
+            val biggest = edition.briefing
+            val told = biggest.map { it.id }.toSet()
+            val knowledge = edition.knowledge.filter { it.id !in told }.take(4)
+            val shown = told + knowledge.map { it.id }
             val rest = edition.forYou.filter { it.id !in shown }
             if (biggest.isEmpty() && rest.isEmpty()) {
                 val problem = status.problem
@@ -115,6 +117,12 @@ fun ForYouScreen(app: Model, go: Ways) {
                             TextButton({ go.topic(place.words) }, shapes = ButtonDefaults.shapes()) { Text("More") }
                         }
                         Stack(near) { c, shape -> StoryRow(c.lead, shape, c) }
+                    }
+                }
+                if (knowledge.isNotEmpty()) across("knowledge") {
+                    Column {
+                        SectionTitle("Science and technology", Modifier.padding(bottom = 8.dp))
+                        Stack(knowledge) { c, shape -> StoryRow(c.lead, shape, c) }
                     }
                 }
                 across("picks") { SectionTitle("Picks for you") }

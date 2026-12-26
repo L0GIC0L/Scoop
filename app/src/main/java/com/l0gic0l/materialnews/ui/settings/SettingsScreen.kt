@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -67,24 +67,24 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.text.format.DateFormat
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.Opml
+import com.l0gic0l.materialnews.news.Taste
 import com.l0gic0l.materialnews.ui.Model
-import com.l0gic0l.materialnews.ui.ago
-import com.l0gic0l.materialnews.ui.feed.Ways
-import com.l0gic0l.materialnews.ui.story.LocalNow
 import com.l0gic0l.materialnews.ui.adaptive.HingeSplit
 import com.l0gic0l.materialnews.ui.adaptive.LocalRoom
 import com.l0gic0l.materialnews.ui.adaptive.Room
 import com.l0gic0l.materialnews.ui.adaptive.currentFold
+import com.l0gic0l.materialnews.ui.ago
+import com.l0gic0l.materialnews.ui.components.BelowBar
+import com.l0gic0l.materialnews.ui.components.ListRoom
+import com.l0gic0l.materialnews.ui.components.LocalBarAbove
 import com.l0gic0l.materialnews.ui.components.PageColumn
 import com.l0gic0l.materialnews.ui.components.PageScaffold
 import com.l0gic0l.materialnews.ui.components.SearchBar
 import com.l0gic0l.materialnews.ui.components.SearchPill
+import com.l0gic0l.materialnews.ui.components.UnderBars
 import com.l0gic0l.materialnews.ui.components.barRoom
-import com.l0gic0l.materialnews.ui.components.bottomInsets
-import com.l0gic0l.materialnews.ui.components.pagePadding
 import com.l0gic0l.materialnews.ui.components.roomForLargeTitle
 import com.l0gic0l.materialnews.ui.expressive.Badge
 import com.l0gic0l.materialnews.ui.expressive.SectionTitle
@@ -92,7 +92,9 @@ import com.l0gic0l.materialnews.ui.expressive.ShapeBadge
 import com.l0gic0l.materialnews.ui.expressive.Stack
 import com.l0gic0l.materialnews.ui.expressive.arriving
 import com.l0gic0l.materialnews.ui.expressive.pressedStackShape
+import com.l0gic0l.materialnews.ui.feed.Ways
 import com.l0gic0l.materialnews.ui.rememberNotify
+import com.l0gic0l.materialnews.ui.story.LocalNow
 import com.l0gic0l.materialnews.ui.tell
 import com.l0gic0l.materialnews.ui.theme.tint
 import com.l0gic0l.materialnews.widget.Widgets
@@ -116,7 +118,7 @@ fun SettingsScreen(app: Model, visible: Boolean, messages: SnackbarHostState, on
                 Scaffold(
                     contentWindowInsets = WindowInsets.safeDrawing,
                     topBar = { SearchBar(query.orEmpty(), "Search settings", onChange = { query = it }, onClose = { query = null }) },
-                ) { padding -> FoundSettings(pages, query.orEmpty(), Modifier.pagePadding(padding)) }
+                ) { padding -> UnderBars(padding) { m -> FoundSettings(pages, query.orEmpty(), m) } }
             } else {
                 PageScaffold("Settings", onBack) { m ->
                     PageColumn(m) {
@@ -140,7 +142,8 @@ fun SettingsPageScreen(app: Model, id: String, messages: SnackbarHostState, go: 
     SettingsFrame(app, messages, go) { pages ->
         val page = pages.firstOrNull { it.id == id } ?: return@SettingsFrame
         val tall = roomForLargeTitle()
-        PageScaffold(page.title, onBack) { m ->
+        // What stays put while the rest scrolls has to start below the bar.
+        PageScaffold(page.title, onBack) { all -> if (page.preview == null) PageRows(page, all) else BelowBar(all) { m ->
             BoxWithConstraints(m.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val preview = page.preview
                 when {
@@ -150,7 +153,7 @@ fun SettingsPageScreen(app: Model, id: String, messages: SnackbarHostState, go: 
                         second = { n -> PageRows(page, n) },
                     )
                     preview != null && maxWidth >= 700.dp -> Row(Modifier.widthIn(max = 1100.dp)) {
-                        Box(Modifier.weight(0.42f).verticalScroll(rememberScrollState()).windowInsetsPadding(bottomInsets).padding(start = 16.dp, bottom = 16.dp)) { preview() }
+                        Box(Modifier.weight(0.42f).verticalScroll(rememberScrollState()).padding(start = 16.dp, bottom = 16.dp + barRoom)) { preview() }
                         PageRows(page, Modifier.weight(0.58f))
                     }
                     preview != null && tall -> Column {
@@ -160,7 +163,7 @@ fun SettingsPageScreen(app: Model, id: String, messages: SnackbarHostState, go: 
                     else -> PageRows(page, Modifier, preview)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -216,9 +219,9 @@ private fun FoundSettings(pages: List<SettingPage>, query: String, modifier: Mod
     val found = findSettings(pages, query)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         if (query.isNotBlank() && found.isEmpty()) {
-            Text("Nothing matches “${query.trim()}”", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 56.dp, start = 24.dp, end = 24.dp))
+            Text("Nothing matches “${query.trim()}”", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(LocalBarAbove.current).padding(top = 56.dp, start = 24.dp, end = 24.dp))
         }
-        LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + barRoom), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ListRoom(LocalBarAbove.current, side = 16.dp, top = 8.dp, bottom = 24.dp + barRoom), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(found, key = { it.first.id }) { (page, rows) ->
                 CompositionLocalProvider(LocalPageTint provides tint(page.turn)) {
                     Column(Modifier.animateItem()) {
@@ -317,7 +320,7 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
             app.say("What the app had learned is gone", "Undo") { app.news.update { copy(taste = before) }; app.sort() }
         },
     )
-    content(settingsPages(state.prefs, actions, h24, version, if (status.at == 0L) "Not yet" else ago(status.at, now), if (lists == 0L) "The ones that came with the app" else "Fetched: ${ago(lists, now)}"))
+    content(settingsPages(state.prefs, actions, h24, version, if (status.at == 0L) "Not yet" else ago(status.at, now), if (lists == 0L) "The ones that came with the app" else "Fetched: ${ago(lists, now)}", Taste.liked(state.taste)))
 
     picking?.let { t -> TimeDialog(t.title, t.of(state.prefs), h24, onClose = { picking = null }) { m -> app.prefs { t.set(this, m) }; picking = null } }
     if (asking) AlertDialog(

@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /** App bar insets that also keep clear of display cutouts in landscape. */
@@ -28,17 +31,36 @@ val appBarInsets: WindowInsets
 val bottomInsets: WindowInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
 
-/** Whether a page reaches down to the edge of the screen, and not only to the app's own bar. */
-val LocalReachesBottom = compositionLocalOf { true }
+/** How much of the bottom of a page the app's own floating bar covers. */
+val LocalBarBelow = compositionLocalOf { 0.dp }
 
-/** The height of the navigation bar, to add to the end of a list. */
+/** How much of the top of a page its bar covers. What scrolls adds this to its beginning, so that it can go on under the bar. */
+val LocalBarAbove = compositionLocalOf { PaddingValues() }
+
+/** What the bars along the bottom cover, to add to the end of a list. */
 val barRoom: Dp
-    @Composable get() = if (LocalReachesBottom.current) bottomInsets.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding() else 0.dp
+    @Composable get() = bottomInsets.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding() + LocalBarBelow.current
 
-/** Keeps a page clear of a Scaffold's bars and of Android's keyboard, but lets it run on under the navigation bar. */
+/** [above] and some more, asked for only when something is laid out, so that a bar that shrinks redraws nothing. */
+data class ListRoom(val above: PaddingValues, val side: Dp, val top: Dp, val bottom: Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = side
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = side
+    override fun calculateTopPadding() = above.calculateTopPadding() + top
+    override fun calculateBottomPadding() = bottom
+}
+
+/** A page that goes on under the bars of a Scaffold, but stays clear of its sides and of Android's keyboard. */
 @Composable
-fun Modifier.pagePadding(scaffold: PaddingValues): Modifier {
+fun UnderBars(scaffold: PaddingValues, page: @Composable (Modifier) -> Unit) {
     val direction = LocalLayoutDirection.current
-    val room = PaddingValues(start = scaffold.calculateStartPadding(direction), top = scaffold.calculateTopPadding(), end = scaffold.calculateEndPadding(direction))
-    return padding(room).consumeWindowInsets(room).imePadding()
+    val sides = PaddingValues(start = scaffold.calculateStartPadding(direction), end = scaffold.calculateEndPadding(direction))
+    val above = remember(scaffold) { ListRoom(scaffold, 0.dp, 0.dp, 0.dp) }
+    CompositionLocalProvider(LocalBarAbove provides above) { page(Modifier.padding(sides).consumeWindowInsets(sides).consumeWindowInsets(above).imePadding()) }
+}
+
+/** The part of a page that starts below its bar, for what does not scroll. */
+@Composable
+fun BelowBar(modifier: Modifier, page: @Composable (Modifier) -> Unit) {
+    val above = LocalBarAbove.current
+    CompositionLocalProvider(LocalBarAbove provides PaddingValues()) { page(modifier.padding(above)) }
 }

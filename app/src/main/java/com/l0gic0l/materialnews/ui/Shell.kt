@@ -9,37 +9,33 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.EaseInCubic
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,13 +70,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -109,12 +106,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigationevent.NavigationEvent
 import com.l0gic0l.materialnews.data.OpenIn
 import com.l0gic0l.materialnews.data.Paper
 import com.l0gic0l.materialnews.data.Pictures
 import com.l0gic0l.materialnews.data.ScreenLock
-import com.l0gic0l.materialnews.data.ScreenTransition
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.news.Links
@@ -127,7 +122,9 @@ import com.l0gic0l.materialnews.ui.adaptive.Room
 import com.l0gic0l.materialnews.ui.adaptive.rememberFold
 import com.l0gic0l.materialnews.ui.adaptive.roomFor
 import com.l0gic0l.materialnews.ui.adaptive.splitAt
-import com.l0gic0l.materialnews.ui.components.LocalReachesBottom
+import com.l0gic0l.materialnews.ui.components.LocalBarBelow
+import com.l0gic0l.materialnews.ui.components.floatingColor
+import com.l0gic0l.materialnews.ui.components.floatingShape
 import com.l0gic0l.materialnews.ui.feed.CoverageScreen
 import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.FollowingScreen
@@ -140,13 +137,9 @@ import com.l0gic0l.materialnews.ui.feed.SourcesScreen
 import com.l0gic0l.materialnews.ui.feed.TopicScreen
 import com.l0gic0l.materialnews.ui.feed.Ways
 import com.l0gic0l.materialnews.ui.motion.AnimationSpeed
-import com.l0gic0l.materialnews.ui.motion.BackGestureState
 import com.l0gic0l.materialnews.ui.motion.ScreenMotion
-import com.l0gic0l.materialnews.ui.motion.notesTouch
-import com.l0gic0l.materialnews.ui.motion.predictiveBack
-import com.l0gic0l.materialnews.ui.motion.rememberBackGesture
 import com.l0gic0l.materialnews.ui.motion.rememberScreenMotion
-import com.l0gic0l.materialnews.ui.motion.roundedWhileMoving
+import com.l0gic0l.materialnews.ui.motion.roundedOnTheWayBack
 import com.l0gic0l.materialnews.ui.read.ReaderPane
 import com.l0gic0l.materialnews.ui.settings.SettingsPageScreen
 import com.l0gic0l.materialnews.ui.settings.SettingsScreen
@@ -157,8 +150,10 @@ import com.l0gic0l.materialnews.ui.story.LocalStories
 import com.l0gic0l.materialnews.ui.story.Marks
 import com.l0gic0l.materialnews.ui.story.StoryActions
 import com.l0gic0l.materialnews.ui.story.StoryMenu
+import com.l0gic0l.materialnews.ui.theme.LocalCorners
 import com.l0gic0l.materialnews.ui.theme.LocalDark
 import com.l0gic0l.materialnews.ui.theme.NewsTheme
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.produceIn
@@ -198,7 +193,8 @@ fun Shell(app: Model, opening: MutableState<Opening?>, fold: Fold = rememberFold
     }
 }
 
-private val BAR = 64.dp
+/** The floating bar with the room around it. */
+private val BAR = 80.dp
 private val NARROWEST = 320.dp
 
 /** What the menu of a story is open for. */
@@ -217,7 +213,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     SideEffect { reading?.let { last = it } }
     var asked by remember { mutableStateOf<Asked?>(null) }
     val messages = remember { SnackbarHostState() }
-    val motion = rememberScreenMotion(prefs.transition)
+    val motion = rememberScreenMotion()
     val browser = LocalUriHandler.current
     val pair = room == Room.PAIR || room == Room.BOOK
 
@@ -254,36 +250,35 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     Window(prefs, white = if (reading != null && !pair) paper else dark, awake = prefs.keepScreenOn && reading != null)
 
     CompositionLocalProvider(LocalStories provides stories) {
-        // A story gets the whole of a phone.
-        Around(rail = wide, bar = wide || reading == null, nav = {
+        Around(rail = {
             if (wide) NavigationRail {
                 Spacer(Modifier.weight(1f))
                 for (s in Spot.entries) NavigationRailItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, label = { Text(s.label) })
                 Spacer(Modifier.weight(1f))
-            } else ShortNavigationBar {
-                val position = if (room == Room.PHONE) NavigationItemIconPosition.Top else NavigationItemIconPosition.Start
-                for (s in Spot.entries) ShortNavigationBarItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, { Text(s.label) }, iconPosition = position)
             }
         }) {
             val taken = if (wide) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
-            Box(Modifier.fillMaxSize().then(taken).notesTouch(motion)) {
-                Halves(reading != null, motion, pages = { m, visible ->
-                    // The bar keeps its place under the pages while a story lies over them, or they would jump.
-                    val below = if (wide) Modifier else Modifier.padding(bottom = BAR + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = BAR + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
-                    CompositionLocalProvider(LocalReachesBottom provides wide) {
+            Box(Modifier.fillMaxSize().then(taken)) {
+                Halves(reading != null, app::close, motion, pages = { m, visible ->
+                    CompositionLocalProvider(LocalBarBelow provides if (wide) 0.dp else BAR) {
                         Box(m) {
-                            Pages(nav, motion, below) { gesture ->
-                                screen("home", gesture, motion) { ForYouScreen(app, go) }
-                                screen("headlines", gesture, motion) { HeadlinesScreen(app, go) }
-                                screen("following", gesture, motion) { FollowingScreen(app, go) }
-                                screen("saved", gesture, motion) { SavedScreen(app) }
-                                screen("search", gesture, motion) { e -> SearchScreen(app, go) { if (e.resumed) nav.popBackStack() } }
-                                screen("topic/{words}", gesture, motion) { e -> TopicScreen(app, e.arguments?.getString("words").orEmpty()) { if (e.resumed) nav.popBackStack() } }
-                                screen("source/{id}", gesture, motion) { e -> SourceScreen(app, e.arguments?.getString("id").orEmpty()) { if (e.resumed) nav.popBackStack() } }
-                                screen("sources", gesture, motion) { e -> SourcesScreen(app, go) { if (e.resumed) nav.popBackStack() } }
-                                screen("coverage", gesture, motion) { e -> CoverageScreen(app) { if (e.resumed) nav.popBackStack() } }
-                                screen("settings", gesture, motion) { e -> SettingsScreen(app, visible, messages, { if (e.resumed) nav.popBackStack() }, go) { id -> if (e.resumed) nav.navigate("settings/$id") } }
-                                screen("settings/{id}", gesture, motion) { e -> SettingsPageScreen(app, e.arguments?.getString("id").orEmpty(), messages, go) { if (e.resumed) nav.popBackStack() } }
+                            Pages(nav, motion) {
+                                screen("home", motion) { ForYouScreen(app, go) }
+                                screen("headlines", motion) { HeadlinesScreen(app, go) }
+                                screen("following", motion) { FollowingScreen(app, go) }
+                                screen("saved", motion) { SavedScreen(app) }
+                                screen("search", motion) { e -> SearchScreen(app, go) { if (e.resumed) nav.popBackStack() } }
+                                screen("topic/{words}", motion) { e -> TopicScreen(app, e.arguments?.getString("words").orEmpty()) { if (e.resumed) nav.popBackStack() } }
+                                screen("source/{id}", motion) { e -> SourceScreen(app, e.arguments?.getString("id").orEmpty()) { if (e.resumed) nav.popBackStack() } }
+                                screen("sources", motion) { e -> SourcesScreen(app, go) { if (e.resumed) nav.popBackStack() } }
+                                screen("coverage", motion) { e -> CoverageScreen(app) { if (e.resumed) nav.popBackStack() } }
+                                screen("settings", motion) { e -> SettingsScreen(app, visible, messages, { if (e.resumed) nav.popBackStack() }, go) { id -> if (e.resumed) nav.navigate("settings/$id") } }
+                                screen("settings/{id}", motion) { e -> SettingsPageScreen(app, e.arguments?.getString("id").orEmpty(), messages, go) { if (e.resumed) nav.popBackStack() } }
+                            }
+                            // It belongs to the pages, so a story lies over both.
+                            if (!wide) FloatingBottom(Modifier.align(Alignment.BottomCenter)) {
+                                val position = if (room == Room.PHONE) NavigationItemIconPosition.Top else NavigationItemIconPosition.Start
+                                for (s in Spot.entries) ShortNavigationBarItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, { Text(s.label) }, iconPosition = position)
                             }
                         }
                     }
@@ -329,16 +324,30 @@ private fun NavController.toTab(route: String, again: Boolean) {
     }
 }
 
-/** The bar along the bottom or the rail at the side, and the app in what is left. The app stays the same one when that changes. */
+/** The bar with the four places, a pill that floats over the end of the page. */
 @Composable
-private fun Around(rail: Boolean, bar: Boolean, nav: @Composable () -> Unit, content: @Composable () -> Unit) {
-    Layout(listOf(content, nav), Modifier.fillMaxSize()) { (main, ends), room ->
-        val b = ends.first().measure(room.copy(minWidth = 0, minHeight = 0))
-        val left = if (rail) b.width else 0
+private fun FloatingBottom(modifier: Modifier, items: @Composable () -> Unit) {
+    val edge = MaterialTheme.colorScheme.background
+    Box(
+        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(edge.copy(alpha = 0f), edge)))
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        ShortNavigationBar(Modifier.widthIn(max = 640.dp).clip(floatingShape), containerColor = floatingColor, windowInsets = WindowInsets(0), content = items)
+    }
+}
+
+/** The rail at the side, if there is one, and the app in what is left. The app stays the same one when that changes. */
+@Composable
+private fun Around(rail: @Composable () -> Unit, content: @Composable () -> Unit) {
+    Layout(listOf(content, rail), Modifier.fillMaxSize()) { (main, ends), room ->
+        val b = ends.firstOrNull()?.measure(room.copy(minWidth = 0, minHeight = 0))
+        val left = b?.width ?: 0
         val m = main.first().measure(Constraints.fixed(room.maxWidth - left, room.maxHeight))
         layout(room.maxWidth, room.maxHeight) {
             m.place(left, 0)
-            if (bar) b.place(0, if (rail) 0 else room.maxHeight - b.height)
+            b?.place(0, 0)
         }
     }
 }
@@ -357,10 +366,11 @@ private fun SpotIcon(spot: Spot, chosen: Boolean) {
 }
 
 /**
- * The pages, and the reader over them or beside them. What is in the reader stays there while it leaves.
+ * The pages, and the reader over them or beside them. What is in the reader stays there while it leaves. Over the pages
+ * it comes and goes like any other screen, see [ScreenMotion], and the back gesture takes it along with the finger.
  */
 @Composable
-private fun Halves(open: Boolean, motion: ScreenMotion, pages: @Composable (Modifier, visible: Boolean) -> Unit, reader: @Composable (Modifier) -> Unit) {
+private fun Halves(open: Boolean, onClose: () -> Unit, motion: ScreenMotion, pages: @Composable (Modifier, visible: Boolean) -> Unit, reader: @Composable (Modifier) -> Unit) {
     val room = LocalRoom.current
     val pair = room == Room.PAIR || room == Room.BOOK
     var origin by remember { mutableStateOf<Offset?>(null) }
@@ -370,98 +380,92 @@ private fun Halves(open: Boolean, motion: ScreenMotion, pages: @Composable (Modi
             Room.PAIR -> minOf(constraints.maxWidth * 9 / 20, with(LocalDensity.current) { 560.dp.roundToPx() }).let { it to it }
             else -> constraints.maxWidth to 0
         }
-        val change = updateTransition(open, label = "reader")
-        val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        val wide by change.animateFloat({ spatial }, label = "wide") { if (it) 1f else 0f }
+        val seek = remember { SeekableTransitionState(open) }
+        // Whether the reader is on its way back, and not still coming.
+        var back by remember { mutableStateOf(open) }
+        LaunchedEffect(open) {
+            if (seek.currentState != open || seek.targetState != open) seek.animateTo(open)
+            back = open
+        }
+        val change = rememberTransition(seek, "reader")
+        val slide by change.animateFloat({ motion.shrink }, label = "slide") { if (it) 1f else 0f }
+        val fade by change.animateFloat({ if (back) ScreenMotion.fade else tween(200, 50) }, label = "fade") { if (it) 1f else 0f }
+        val behind by change.animateFloat({ tween(if (back) 250 else 150) }, label = "behind") { if (it) 0f else 1f }
+        val round = ScreenMotion.ROUND * LocalCorners.current
         val pagesOn = pair || !open || change.isRunning
         val readerOn = pair || open || change.isRunning
         pages(
             Modifier.layout { it, _ ->
                 val placed = it.measure(Constraints.fixed(split, constraints.maxHeight))
-                layout(split, constraints.maxHeight) { if (pagesOn) placed.place(0, 0) }
+                layout(split, constraints.maxHeight) {
+                    if (pagesOn) placed.placeWithLayer(0, 0) { if (!pair) { translationX = -size.width * ScreenMotion.BEHIND * slide; alpha = behind } }
+                }
             }.then(if (pair) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End)) else Modifier),
             pair || !open,
         )
+        // Set up when the story opens, so it goes before what the pages do on back. The web page in the reader comes after it, and goes first.
+        val scope = rememberCoroutineScope()
+        if (open) {
+            if (pair) BackHandler(onBack = onClose)
+            else PredictiveBackHandler { progress ->
+                try {
+                    progress.collect { seek.seekTo(it.progress, false) }
+                    onClose()
+                } catch (e: CancellationException) {
+                    scope.launch { seek.animateTo(true) }
+                    throw e
+                }
+            }
+        }
         if (readerOn) reader(
             Modifier.layout { it, _ ->
                 val left = if (pair) start else 0
                 val placed = it.measure(Constraints.fixed(constraints.maxWidth - left, constraints.maxHeight))
-                layout(constraints.maxWidth, constraints.maxHeight) { placed.placeWithLayer(left, 0) { if (!pair) enters(motion, motion.kind, wide) } }
+                layout(constraints.maxWidth, constraints.maxHeight) { 
+                    placed.placeWithLayer(left, 0) {
+                        if (pair || slide == 1f && fade == 1f) return@placeWithLayer
+                        alpha = fade
+                        translationX = size.width * (1 - slide) * if (back) ScreenMotion.GOES else ScreenMotion.COMES
+                        if (back) {
+                            scaleX = 1 - (1 - ScreenMotion.SMALL) * (1 - slide)
+                            scaleY = scaleX
+                            shape = RoundedCornerShape(round * (1 - slide).coerceIn(0f, 1f))
+                            clip = true
+                        }
+                    }
+                 }
             }.then(if (pair) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier),
         )
     }
 }
-
-/** The way a page comes, for the reader, [p] of the way there. */
-private fun GraphicsLayerScope.enters(motion: ScreenMotion, kind: ScreenTransition, p: Float) {
-    if (p == 1f) return
-    alpha = (p * 2f).coerceIn(0f, 1f)
-    when (kind) {
-        ScreenTransition.GROW -> {
-            scaleX = 0.3f + 0.7f * p
-            scaleY = scaleX
-            transformOrigin = motion.lastTouch
-            shape = RoundedCornerShape(64.dp * (1 - p).coerceIn(0f, 1f))
-            clip = true
-        }
-        ScreenTransition.SLIDE -> translationX = size.width * (1 - p) / 4
-        ScreenTransition.RISE -> translationY = size.height * (1 - p) / 4
-        ScreenTransition.FADE -> { scaleX = 0.96f + 0.04f * p; scaleY = scaleX; transformOrigin = TransformOrigin.Center }
-    }
-}
-
-/*
- * The back gesture scrubs these with the finger, like Android's Settings. A swipe usually lets go
- * at a third of the way or less, so the shrink is front-loaded (it shows from the start of the
- * drag) while the slide and fade are back-loaded: barely visible while dragging, then the screen
- * leaves toward the side the finger was moving to as soon as you let go. predictiveBack adds the
- * rounded corners, the finger tracking and the dimmed screen underneath.
- */
-private const val GESTURE = 400
-
-private val gestureExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = { edge ->
-    val side = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
-    scaleOut(tween(GESTURE, easing = LinearOutSlowInEasing), targetScale = 0.9f, transformOrigin = TransformOrigin.Center) +
-        slideOutHorizontally(tween(GESTURE, easing = EaseInCubic)) { side * it / 3 } +
-        // Opaque through the first half, so the screen underneath never ghosts through it mid-drag.
-        fadeOut(
-            keyframes {
-                durationMillis = GESTURE
-                1f at GESTURE / 2 using LinearEasing
-            },
-        )
-}
-
-// No scale here: the revealed screen fills the window, so the dimming covers all of it.
-private val gestureEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = { fadeIn(tween(GESTURE, easing = LinearEasing), initialAlpha = 0.5f) }
 
 /** From one tab to another is no way deeper into the app, so the new one only fades in, a little smaller at first. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() = initialState.destination.route in TABS && targetState.destination.route in TABS
 private val TABS = Spot.entries.map { it.route }
 
 @Composable
-private fun Pages(nav: NavHostController, motion: ScreenMotion, modifier: Modifier, build: NavGraphBuilder.(BackGestureState) -> Unit) {
-    val gesture = rememberBackGesture()
+private fun Pages(nav: NavHostController, motion: ScreenMotion, build: NavGraphBuilder.() -> Unit) {
     val come = fadeIn(tween(220, 60)) + scaleIn(tween(280, 60, LinearOutSlowInEasing), 0.96f)
     val go = fadeOut(tween(90))
     NavHost(
         nav, "home",
         // A solid background so screens never show through each other mid-transition.
-        modifier.background(MaterialTheme.colorScheme.background),
-        enterTransition = { if (betweenTabs()) come else motion.enter(targetState.id) },
-        exitTransition = { if (betweenTabs()) go else motion.exit(targetState.id) },
-        popEnterTransition = { if (betweenTabs()) come else motion.popEnter(initialState.id) },
+        Modifier.background(MaterialTheme.colorScheme.background),
+        enterTransition = { if (betweenTabs()) come else motion.enter() },
+        exitTransition = { if (betweenTabs()) go else motion.exit() },
+        popEnterTransition = { if (betweenTabs()) come else motion.popEnter() },
         popExitTransition = { if (betweenTabs()) go else motion.popExit(initialState.id) },
-        predictivePopEnterTransition = gestureEnter,
-        predictivePopExitTransition = { edge -> motion.gestureStarted(); gestureExit(edge) },
-    ) { build(gesture) }
+        predictivePopEnterTransition = { if (betweenTabs()) come else motion.popEnter() },
+        predictivePopExitTransition = { if (betweenTabs()) go else motion.popExit(initialState.id) },
+        builder = build,
+    )
 }
 
-/** A destination with the Settings-style back gesture and the settled flag for fold layouts. */
-private fun NavGraphBuilder.screen(route: String, gesture: BackGestureState, motion: ScreenMotion, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) {
+/** A destination with the settled flag for fold layouts. */
+private fun NavGraphBuilder.screen(route: String, motion: ScreenMotion, content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) {
     composable(route) { entry ->
         val settled = transition.currentState == transition.targetState
-        Box(Modifier.fillMaxSize().roundedWhileMoving(this, motion, entry.id).predictiveBack(this, gesture)) {
+        Box(Modifier.fillMaxSize().roundedOnTheWayBack(this, motion, entry.id)) {
             CompositionLocalProvider(LocalScreenSettled provides settled) { content(entry) }
         }
     }

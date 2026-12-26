@@ -17,16 +17,17 @@ The pictures are from the screen tests, so the headlines in them are made up.
 
 ## News
 
-- **For you**: the five biggest stories, news from your town, and picks that follow what you open, like and dislike.
-- **Headlines**: top stories, U.S., world, business, technology, science, health, sports and entertainment.
+- **For you**: the five biggest stories, news from your town, a shelf of science and technology, and picks that learn from what you open, read to the end, like and dislike. Every section gets its room, so a day full of politics does not push out the rest.
+- **Headlines**: top stories, U.S., world, business, technology, Linux, science, health, sports and entertainment.
 - **Full coverage**: stories about the same thing are put together, and one touch shows all publishers' versions.
 - **Following**: topics, places and publishers of your choice. **Saved**: read later without a connection, and a history.
-- About forty publishers to switch on or off, any RSS or Atom feed besides, and OPML files from other readers.
+- About fifty publishers, eight of them on Linux and open source, to switch on or off, any RSS or Atom feed besides, and OPML files from other readers.
 - Search across the web's news.
+- A story without a picture, or with a broken or tiny one, gets one drawn on the phone.
 
 ## Without ads
 
-- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud.
+- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone.
 - **Web** shows the page itself. What [EasyList and EasyPrivacy](https://easylist.to/) name is stopped before it is fetched, the gaps are closed, and cookie notices are hidden without agreeing to them. The shield counts what was stopped and lets a site's ads back in.
 - The lists come with the app and renew themselves every few days.
 - Share a link from any other app to Material News to read it the same way.
@@ -63,4 +64,4 @@ signs and publishes it. It needs the signing key in Base64 as the secret `RELEAS
 ## License
 
 [GNU General Public License 3](LICENSE). The look, the motion and the settings come from
-[Material Radar](https://github.com/L0GIC0L/material-radar). EasyList and EasyPrivacy are © their authors, under GPL 3 or CC BY-SA 3.0.
+[Material Radar](https://github.com/L0GIC0L/material-radar), and the way pages go back from [FileFold](https://github.com/L0GIC0L/filefold). EasyList and EasyPrivacy are © their authors, under GPL 3 or CC BY-SA 3.0.

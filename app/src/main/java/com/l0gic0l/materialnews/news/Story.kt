@@ -24,7 +24,7 @@ data class Story(
 
 /** The sections, in the order they are shown in. */
 enum class Topic(val label: String) {
-    TOP("Top stories"), US("U.S."), WORLD("World"), BUSINESS("Business"), TECHNOLOGY("Technology"), SCIENCE("Science"), HEALTH("Health"), SPORTS("Sports"), ENTERTAINMENT("Entertainment"),
+    TOP("Top stories"), US("U.S."), WORLD("World"), BUSINESS("Business"), TECHNOLOGY("Technology"), LINUX("Linux"), SCIENCE("Science"), HEALTH("Health"), SPORTS("Sports"), ENTERTAINMENT("Entertainment"),
 }
 
 /** Stories of several publishers about the same thing, the best one first. */

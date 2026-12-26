@@ -3,6 +3,7 @@ package com.l0gic0l.materialnews.news
 import com.l0gic0l.materialnews.news.Topic.BUSINESS
 import com.l0gic0l.materialnews.news.Topic.ENTERTAINMENT
 import com.l0gic0l.materialnews.news.Topic.HEALTH
+import com.l0gic0l.materialnews.news.Topic.LINUX
 import com.l0gic0l.materialnews.news.Topic.SCIENCE
 import com.l0gic0l.materialnews.news.Topic.SPORTS
 import com.l0gic0l.materialnews.news.Topic.TECHNOLOGY
@@ -62,6 +63,14 @@ object Catalog {
         of("spectrum", "IEEE Spectrum", "spectrum.ieee.org", "Engineering", false, TECHNOLOGY to "https://spectrum.ieee.org/feeds/feed.rss"),
         of("hackaday", "Hackaday", "hackaday.com", "Things people build", false, TECHNOLOGY to "https://hackaday.com/blog/feed/"),
         of("hn", "Hacker News", "news.ycombinator.com", "What programmers read", false, TECHNOLOGY to "https://hnrss.org/frontpage"),
+        of("phoronix", "Phoronix", "phoronix.com", "Linux hardware, kernels and benchmarks", true, LINUX to "https://www.phoronix.com/rss.php"),
+        of("omgubuntu", "OMG! Ubuntu", "omgubuntu.co.uk", "Ubuntu and the apps for it", true, LINUX to "https://www.omgubuntu.co.uk/feed"),
+        of("9to5linux", "9to5Linux", "9to5linux.com", "Releases of distributions and apps", true, LINUX to "https://9to5linux.com/feed"),
+        of("itsfoss", "It's FOSS", "itsfoss.com", "Linux for everyday use", true, LINUX to "https://itsfoss.com/rss/"),
+        of("lwn", "LWN.net", "lwn.net", "The kernel and free software in depth; the newest articles need a subscription", true, LINUX to "https://lwn.net/headlines/rss"),
+        of("gamingonlinux", "GamingOnLinux", "gamingonlinux.com", "Games on Linux and the Steam Deck", true, LINUX to "https://www.gamingonlinux.com/article_rss.php"),
+        of("linuxiac", "Linuxiac", "linuxiac.com", "News of distributions and open source", false, LINUX to "https://linuxiac.com/feed/"),
+        of("fedoramagazine", "Fedora Magazine", "fedoramagazine.org", "Guides and news from the Fedora project", false, LINUX to "https://fedoramagazine.org/feed/"),
         of("sciencedaily", "ScienceDaily", "sciencedaily.com", "Research as it is published", true, SCIENCE to "https://www.sciencedaily.com/rss/top/science.xml", HEALTH to "https://www.sciencedaily.com/rss/top/health.xml"),
         of("phys", "Phys.org", "phys.org", "Research as it is published", true, SCIENCE to "https://phys.org/rss-feed/"),
         of("nasa", "NASA", "nasa.gov", "Space, from those who go there", true, SCIENCE to "https://www.nasa.gov/feed/"),

@@ -46,7 +46,7 @@ import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.ui.Model
 import com.l0gic0l.materialnews.ui.components.PageScaffold
 import com.l0gic0l.materialnews.ui.components.SearchBar
-import com.l0gic0l.materialnews.ui.components.pagePadding
+import com.l0gic0l.materialnews.ui.components.UnderBars
 import com.l0gic0l.materialnews.ui.expressive.SectionTitle
 import com.l0gic0l.materialnews.ui.expressive.Stack
 import com.l0gic0l.materialnews.ui.story.SourceMark
@@ -75,8 +75,7 @@ fun SearchScreen(app: Model, go: Ways, onBack: () -> Unit) {
         app.news.update { copy(searches = (listOf(words) + searches.filter { !it.equals(words, true) }).take(8)) }
         go.topic(words)
     }
-    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = { SearchBar(query, "Topics, publishers, towns", { query = it }, onBack) }) { padding ->
-        val m = Modifier.pagePadding(padding)
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = { SearchBar(query, "Topics, publishers, towns", { query = it }, onBack) }) { padding -> UnderBars(padding) { m ->
         val words = query.trim()
         if (words.isEmpty()) CardGrid(m) {
             if (state.searches.isNotEmpty()) across("last") {
@@ -107,7 +106,7 @@ fun SearchScreen(app: Model, go: Ways, onBack: () -> Unit) {
                 else if (sources.isEmpty()) across("none") { Empty("Nothing found", problem?.takeIf { it != "Nothing found" } ?: "Try fewer or other words.", Icons.Rounded.SearchOff) }
             }
         }
-    }
+    } }
 }
 
 @Composable

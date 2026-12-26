@@ -37,6 +37,8 @@ object Fixtures {
         Raw("thr", Topic.ENTERTAINMENT, 14.0, "The year in film scores: twelve that stayed with us", ""),
         Raw("thehill", Topic.US, 4.5, "Senate returns early to vote on rail safety bill", "Both parties say they have the votes."),
         Raw("pbs", Topic.TOP, 6.5, "How one town rebuilt its library after the flood", "Volunteers dried forty thousand books by hand."),
+        Raw("phoronix", Topic.LINUX, 5.0, "New kernel speeds up old laptops with little memory", "The change to swapping has been five years in the making."),
+        Raw("omgubuntu", Topic.LINUX, 10.0, "Ubuntu gets a new way to install apps without a terminal", "", picture = false),
     )
 
     val stories: List<Story> = raw.mapIndexed { i, r ->

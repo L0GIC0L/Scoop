@@ -1,16 +1,18 @@
 package com.l0gic0l.materialnews.ui.components
 
-import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -25,38 +27,63 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.first
-
 import com.l0gic0l.materialnews.ui.effects.PageBackdrop
 import com.l0gic0l.materialnews.ui.effects.rememberParticleState
 import com.l0gic0l.materialnews.ui.theme.LocalPrefs
+import com.l0gic0l.materialnews.ui.theme.corner
 
 /** True where there is height to spare for a large title: not on a phone held sideways. */
 @Composable
 internal fun roomForLargeTitle(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 600.dp
 
+/** How much of the page shows through a floating bar: enough to see that it goes on, and not so much that it is hard to read. */
+private const val SOLID = 0.88f
+
+/** The color of a bar that floats over a page. */
+val floatingColor: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = SOLID)
+
+/** The corners of a bar that floats over a page: half of its height, so that it is a pill. */
+val floatingShape: Shape @Composable get() = corner(32.dp)
+
 /**
- * A screen with a back arrow, unless [onBack] is null, and a large title that shrinks into the bar as the page
- * scrolls, or while [typing] needs the room; [actions] sit at the end of the bar. A [bottomBar] and a [floating] button
- * stay where they are while the page scrolls.
+ * A bar that floats over the top of a page as a pill. At [fill] 0 there is nothing but what is on it; as [fill] goes to 1
+ * the pill appears, and the page fades out towards the edge of the screen behind it.
+ */
+@Composable
+internal fun FloatingTop(fill: () -> Float, bar: @Composable () -> Unit) {
+    val edge = MaterialTheme.colorScheme.background
+    val color = floatingColor
+    Box(
+        Modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(edge, edge.copy(alpha = 0f))), alpha = fill().coerceIn(0f, 1f)) }
+            .windowInsetsPadding(appBarInsets).padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Column(Modifier.clip(floatingShape).drawBehind { drawRect(color, alpha = fill().coerceIn(0f, 1f)) }) { bar() }
+    }
+}
+
+/**
+ * A screen with a back arrow, unless [onBack] is null, and a large title that shrinks into a floating pill as the page
+ * scrolls under it. [actions] sit at the end of the bar and [tabs] below it. A [floating] button stays where it is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,50 +92,31 @@ internal fun PageScaffold(
     onBack: (() -> Unit)?,
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    messages: SnackbarHostState? = null,
-    typing: Boolean = false,
-    bottomBar: (@Composable () -> Unit)? = null,
+    tabs: (@Composable () -> Unit)? = null,
     floating: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     val large = roomForLargeTitle()
     val behaviour = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
-    // The backdrop goes on behind the bar, until the page scrolls under it.
-    val barColors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-    val shrink = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(typing) {
-        if (!typing || !large) return@LaunchedEffect
-        val bar = behaviour.state
-        // The bar knows how far it can shrink once it has been measured.
-        val least = snapshotFlow { bar.heightOffsetLimit }.first { it > -Float.MAX_VALUE }
-        animate(bar.heightOffset, least, animationSpec = shrink) { offset, _ -> bar.heightOffset = offset }
-    }
+    val clear = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+    val under by animateFloatAsState(if (behaviour.state.overlappedFraction > 0.01f) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "under")
     val back: @Composable () -> Unit = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
     Scaffold(
         modifier = Modifier.nestedScroll(behaviour.nestedScrollConnection),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { if (messages != null) SnackbarHost(messages) },
-        bottomBar = { bottomBar?.invoke() },
+        contentWindowInsets = WindowInsets.safeDrawing.union(WindowInsets.navigationBars.add(WindowInsets(bottom = LocalBarBelow.current))),
         floatingActionButton = floating,
         topBar = {
-            if (large) {
-                MediumFlexibleTopAppBar(
-                    title = { Text(title, fontWeight = FontWeight.Bold) },
-                    subtitle = subtitle?.let { { Text(it) } },
-                    navigationIcon = back,
-                    actions = actions,
-                    windowInsets = appBarInsets,
-                    colors = barColors,
-                    scrollBehavior = behaviour,
-                )
-            } else {
-                TopAppBar(title = { Text(title, fontWeight = FontWeight.Bold) }, navigationIcon = back, actions = actions, windowInsets = appBarInsets, colors = barColors, scrollBehavior = behaviour)
+            FloatingTop({ if (large) behaviour.state.collapsedFraction else under }) {
+                val name: @Composable () -> Unit = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (large) MediumFlexibleTopAppBar(name, subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = back, actions = actions, windowInsets = WindowInsets(0), colors = clear, scrollBehavior = behaviour)
+                else TopAppBar(name, navigationIcon = back, actions = actions, windowInsets = WindowInsets(0), colors = clear, scrollBehavior = behaviour)
+                tabs?.invoke()
             }
         },
     ) { padding ->
         Box {
             PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize())
-            content(if (bottomBar == null) Modifier.pagePadding(padding) else Modifier.padding(padding).consumeWindowInsets(padding))
+            UnderBars(padding, content)
         }
     }
 }
@@ -129,13 +137,13 @@ internal fun PageTabs(names: List<String>, selected: Int, icons: List<ImageVecto
             )
         }
     }
-    if (many) PrimaryScrollableTabRow(selectedTabIndex = selected, edgePadding = 8.dp, containerColor = Color.Transparent, tabs = tabs) else PrimaryTabRow(selectedTabIndex = selected, containerColor = Color.Transparent, tabs = tabs)
+    if (many) PrimaryScrollableTabRow(selectedTabIndex = selected, edgePadding = 8.dp, containerColor = Color.Transparent, divider = {}, tabs = tabs) else PrimaryTabRow(selectedTabIndex = selected, containerColor = Color.Transparent, divider = {}, tabs = tabs)
 }
 
 /** The scrolling column a tool's cards sit in; centred and width-limited on big screens. */
 @Composable
 internal fun PageColumn(modifier: Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(bottomInsets), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LocalBarAbove.current).padding(bottom = barRoom), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

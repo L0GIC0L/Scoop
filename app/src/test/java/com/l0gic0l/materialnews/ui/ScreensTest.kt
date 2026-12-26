@@ -1,5 +1,16 @@
 package com.l0gic0l.materialnews.ui
 
+import com.l0gic0l.materialnews.ui.theme.NewsTheme
+import com.l0gic0l.materialnews.ui.story.StoryPicture
+import com.l0gic0l.materialnews.news.Topic
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
@@ -138,6 +149,53 @@ class ScreensTest {
         back()
         assertEquals(null, app.reading.value)
         lead().assertIsDisplayed()
+    }
+
+    @Test fun theBackGestureTakesTheStoryAlongAndCanBeCalledOff() {
+        start()
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        val back = compose.activity.onBackPressedDispatcher
+        fun swipe() {
+            compose.runOnUiThread { back.dispatchOnBackStarted(BackEventCompat(0f, 900f, 0f, BackEventCompat.EDGE_LEFT)) }
+            compose.waitForIdle()
+            for (i in 1..4) { compose.runOnUiThread { back.dispatchOnBackProgressed(BackEventCompat(80f * i, 900f, i / 10f, BackEventCompat.EDGE_LEFT)) }; compose.waitForIdle() }
+        }
+        swipe()
+        shot("phone_back_gesture")
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertTrue(app.reading.value != null)
+        shot("phone_back_called_off")
+        swipe()
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(null, app.reading.value)
+        lead().assertIsDisplayed()
+    }
+
+    @Test fun pagesGoOnUnderTheBars() {
+        for ((name, theme) in listOf("light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)) {
+            if (name == "light") start() else { compose.runOnUiThread { app.prefs { copy(theme = theme) } }; go("For you") }
+            compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+            shot("phone_scrolled_$name")
+            go("Headlines")
+            compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+            shot("phone_headlines_scrolled_$name")
+        }
+    }
+
+    @Test fun drawnPictures() {
+        val stories = (0..23).map { Fixtures.stories.first().copy(url = "https://example.com/drawn/$it", image = null, topic = Topic.entries[it % Topic.entries.size]) }
+        compose.setContent {
+            NewsTheme(still) {
+                Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                    for (row in stories.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (s in row) StoryPicture(s, Modifier.weight(1f).aspectRatio(1.3f), RoundedCornerShape(18.dp)) }
+                    StoryPicture(stories[4], Modifier.fillMaxWidth().aspectRatio(16f / 9), RoundedCornerShape(22.dp))
+                }
+            }
+        }
+        shot("drawn_pictures")
     }
 
     @Test fun aStoryThatCannotBeReadSaysSo() {

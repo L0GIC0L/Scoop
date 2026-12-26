@@ -1,6 +1,5 @@
 package com.l0gic0l.materialnews.ui.feed
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -26,10 +25,8 @@ fun HeadlinesScreen(app: Model, go: Ways) {
     val status by app.news.status.collectAsStateWithLifecycle()
     val pager = rememberPagerState { Topic.entries.size }
     val scope = rememberCoroutineScope()
-    PageScaffold("Headlines", onBack = null, actions = { IconButton(go.search) { Icon(Icons.Rounded.Search, "Search") } }) { m ->
-        Column(m) {
-            PageTabs(Topic.entries.map { it.label }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
-            HorizontalPager(pager, key = { Topic.entries[it] }) { i ->
+    PageScaffold("Headlines", onBack = null, actions = { IconButton(go.search) { Icon(Icons.Rounded.Search, "Search") } }, tabs = { PageTabs(Topic.entries.map { it.label }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } } }) { m ->
+            HorizontalPager(pager, m, key = { Topic.entries[it] }) { i ->
                 val clusters = edition.topics[Topic.entries[i]].orEmpty()
                 Refreshing(status.loading, { app.refresh() }) {
                     when {
@@ -40,6 +37,5 @@ fun HeadlinesScreen(app: Model, go: Ways) {
                     }
                 }
             }
-        }
     }
 }

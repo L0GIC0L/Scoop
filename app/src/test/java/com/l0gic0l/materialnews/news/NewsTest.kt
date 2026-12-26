@@ -46,6 +46,20 @@ class NewsTest {
         assertEquals("the old ones stay", Fixtures.stories.size, again.edition.value.all.sumOf { it.stories.size })
     }
 
+    @Test fun readingToTheEndCountsOnce() = runTest {
+        val n = news()
+        val s = Fixtures.stories.first { it.topic == Topic.SCIENCE }
+        n.finish(s)
+        assertTrue("what was not opened was not read", n.state.value.taste.isEmpty())
+        n.open(s)
+        val opened = n.state.value.taste.getValue("t:SCIENCE")
+        n.finish(s)
+        val finished = n.state.value.taste
+        assertTrue(finished.getValue("t:SCIENCE") > opened)
+        n.finish(s)
+        assertEquals(finished, n.state.value.taste)
+    }
+
     @Test fun savedStoriesAreReadWithoutAConnection() = runTest {
         val n = news()
         n.refresh()

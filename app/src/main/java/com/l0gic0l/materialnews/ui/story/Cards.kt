@@ -101,7 +101,7 @@ private fun MenuButton(story: Story, cluster: Cluster?) {
 fun ClusterCard(cluster: Cluster, modifier: Modifier = Modifier, large: Boolean = false) {
     when {
         LocalPrefs.current.density == Density.COMPACT -> CompactCard(cluster, modifier)
-        large || LocalPrefs.current.density == Density.CARDS && cluster.sources >= 3 && hasPicture(cluster.lead) -> LargeCard(cluster, modifier)
+        large || LocalPrefs.current.density == Density.CARDS && cluster.sources >= 3 && hasPicture() -> LargeCard(cluster, modifier)
         else -> StoryCard(cluster, modifier)
     }
 }
@@ -115,8 +115,8 @@ private fun LargeCard(cluster: Cluster, modifier: Modifier) {
     Surface(modifier.fillMaxWidth().pressScale(press, 0.985f), shape = corner(28.dp), color = cardColor(story)) {
         Column {
             Column(Modifier.opens(story, cluster, press)) {
-                if (hasPicture(story)) StoryPicture(story, Modifier.padding(8.dp).fillMaxWidth().aspectRatio(16f / 9), corner(22.dp))
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (hasPicture(story)) 6.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasPicture()) StoryPicture(story, Modifier.padding(8.dp).fillMaxWidth().aspectRatio(16f / 9), corner(22.dp))
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (hasPicture()) 6.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SourceLine(story)
                     Text(story.title, style = headline(MaterialTheme.typography.headlineSmall), color = ink(story), maxLines = 5, overflow = TextOverflow.Ellipsis)
                     if (prefs.summaries && story.summary.isNotEmpty()) Text(story.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -170,7 +170,7 @@ private fun StoryCard(cluster: Cluster, modifier: Modifier) {
                     SourceLine(story)
                     Text(story.title, style = headline(MaterialTheme.typography.titleMedium), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
-                if (hasPicture(story)) StoryPicture(story, Modifier.size(96.dp), corner(18.dp))
+                if (hasPicture()) StoryPicture(story, Modifier.size(96.dp), corner(18.dp))
             }
             Foot(story, cluster)
         }
@@ -203,7 +203,7 @@ fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Mod
                 Text(story.title, style = headline(MaterialTheme.typography.titleSmall), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 SourceLine(story, mark = false)
             }
-            if (hasPicture(story)) StoryPicture(story, Modifier.size(64.dp), corner(14.dp))
+            if (hasPicture()) StoryPicture(story, Modifier.size(64.dp), corner(14.dp))
         }
     }
 }

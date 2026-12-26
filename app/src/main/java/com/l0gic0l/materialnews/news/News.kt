@@ -11,6 +11,7 @@ import com.l0gic0l.materialnews.data.WebError
 import com.l0gic0l.materialnews.reader.Article
 import com.l0gic0l.materialnews.reader.ArticleReader
 import java.io.IOException
+import kotlin.math.pow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,10 @@ data class Edition(
     val forYou: List<Cluster> = emptyList(),
     val topics: Map<Topic, List<Cluster>> = emptyMap(),
     val all: List<Cluster> = emptyList(),
+    /** The biggest stories there are. */
+    val briefing: List<Cluster> = emptyList(),
+    /** The best about technology, Linux and science. */
+    val knowledge: List<Cluster> = emptyList(),
 )
 
 /** How the last look for news went. */
@@ -200,7 +205,14 @@ class News(
     /** Notes that [story] was opened, and learns from it. */
     fun open(story: Story) = update {
         val again = history.any { it.story.url == story.url }
-        copy(history = (listOf(Opened(story, clock())) + history.filter { it.story.url != story.url }).take(HISTORY), taste = if (again) taste else Taste.learned(taste, story, 0.12f))
+        copy(history = (listOf(Opened(story, clock())) + history.filter { it.story.url != story.url }).take(HISTORY), taste = if (again) taste else Taste.learned(taste, story, Taste.OPENED))
+    }
+
+    /** Notes that [story] was read to its end, which says more than that it was opened. */
+    fun finish(story: Story) = update {
+        val opened = history.firstOrNull { it.story.url == story.url }
+        if (opened == null || opened.finished) this
+        else copy(history = history.map { if (it === opened) it.copy(finished = true) else it }, taste = Taste.learned(taste, story, Taste.FINISHED))
     }
 
     /** More or fewer like this one. */
@@ -273,18 +285,39 @@ class News(
                     .sortedByDescending { weights.getValue(it) }
             }
             val read = if (s.prefs.hideRead) s.history.map { it.story.url }.toSet() else emptySet()
-            val rated = clusters.filter { it.lead.url !in read }.sortedByDescending { c -> weights.getValue(c) * c.stories.maxOf { Taste.factor(it, s) } }
-            return Edition(varied(rated).take(120), topics, clusters)
+            val rated = clusters.filter { it.lead.url !in read }.map { c -> c to weights.getValue(c) * c.stories.maxOf { Taste.factor(it, s) } }
+            val knowledge = balanced(rated.filter { (c, _) -> c.lead.topic in KNOWLEDGE && (s.taste["t:${c.lead.topic}"] ?: 0f) > -1f }, s, 6)
+            return Edition(balanced(rated, s, 120), topics, clusters, briefing(topics[Topic.TOP].orEmpty()), knowledge)
         }
 
-        /** The same order, but never more than two in a row from one publisher or about one topic. */
-        private fun varied(clusters: List<Cluster>): List<Cluster> {
-            val left = clusters.toMutableList()
+        private val KNOWLEDGE = setOf(Topic.TECHNOLOGY, Topic.LINUX, Topic.SCIENCE)
+
+        /** The five biggest stories, no more than two of them from one section while there are others. */
+        private fun briefing(top: List<Cluster>): List<Cluster> {
+            val first = ArrayList<Cluster>()
+            for (c in top.take(40)) if (first.size < 5 && first.count { it.lead.topic == c.lead.topic } < 2) first += c
+            return (first + top.filter { it !in first }).take(5)
+        }
+
+        /**
+         * The best of [rated], with room for every section. What everyone writes about would fill the page otherwise, and
+         * that is mostly politics: the more a section has had already, the better its next story must be. Sections that are
+         * liked get more room, and no more than two in a row come from one section or publisher while there are others.
+         */
+        private fun balanced(rated: List<Pair<Cluster, Double>>, s: AppState, most: Int): List<Cluster> {
+            val left = rated.groupBy { it.first.lead.topic ?: Topic.TOP }.mapValues { (_, all) -> all.sortedByDescending { it.second }.toMutableList() }.toMutableMap()
+            val had = HashMap<Topic, Int>()
             val out = ArrayList<Cluster>()
-            while (left.isNotEmpty() && out.size < 120) {
-                val last = out.takeLast(2)
-                val at = left.take(12).indexOfFirst { c -> last.size < 2 || !(last.all { it.lead.source == c.lead.source } || last.all { it.lead.topic == c.lead.topic && c.lead.topic != Topic.TOP }) }
-                out += left.removeAt(at.coerceAtLeast(0))
+            while (left.isNotEmpty() && out.size < most) {
+                val last = out.takeLast(2).takeIf { it.size == 2 }
+                val same = last?.map { it.lead.topic ?: Topic.TOP }?.distinct()?.singleOrNull()
+                val publisher = last?.map { it.lead.source }?.distinct()?.singleOrNull()
+                val (topic, next) = left.entries.filter { it.key != same || left.size == 1 }
+                    .map { (topic, own) -> topic to (own.take(12).firstOrNull { it.first.lead.source != publisher } ?: own.first()) }
+                    .maxBy { (topic, next) -> next.second / (1 + (had[topic] ?: 0) / Taste.share(topic, s)).pow(2) }
+                out += next.first
+                had.merge(topic, 1, Int::plus)
+                left.getValue(topic).let { own -> own.remove(next); if (own.isEmpty()) left.remove(topic) }
             }
             return out
         }

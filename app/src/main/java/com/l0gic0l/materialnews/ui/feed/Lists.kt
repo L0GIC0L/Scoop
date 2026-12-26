@@ -31,6 +31,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialnews.news.Cluster
+import com.l0gic0l.materialnews.ui.components.ListRoom
+import com.l0gic0l.materialnews.ui.components.LocalBarAbove
+import com.l0gic0l.materialnews.ui.components.LocalBarBelow
 import com.l0gic0l.materialnews.ui.components.barRoom
 import com.l0gic0l.materialnews.ui.expressive.Badge
 import com.l0gic0l.materialnews.ui.expressive.ShapeBadge
@@ -46,10 +50,11 @@ import com.l0gic0l.materialnews.ui.story.ClusterCard
 /** Cards in as many columns as fit. */
 @Composable
 fun CardGrid(modifier: Modifier = Modifier, state: LazyStaggeredGridState = rememberLazyStaggeredGridState(), content: LazyStaggeredGridScope.() -> Unit) {
-    LazyVerticalStaggeredGrid(
+    val room = ListRoom(LocalBarAbove.current, side = 16.dp, top = 8.dp, bottom = 24.dp + barRoom)
+    CompositionLocalProvider(LocalBarAbove provides PaddingValues()) { LazyVerticalStaggeredGrid(
         StaggeredGridCells.Adaptive(320.dp), modifier.fillMaxSize(), state,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + barRoom), verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
-    )
+        contentPadding = room, verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
+    ) }
 }
 
 /** Something as wide as the page. */
@@ -62,13 +67,13 @@ fun LazyStaggeredGridScope.cards(clusters: List<Cluster>, firstLarge: Boolean = 
 @Composable
 fun Refreshing(loading: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val pull = rememberPullToRefreshState()
-    PullToRefreshBox(loading, onRefresh, modifier.fillMaxSize(), pull, indicator = { PullToRefreshDefaults.LoadingIndicator(pull, loading, Modifier.align(Alignment.TopCenter)) }) { content() }
+    PullToRefreshBox(loading, onRefresh, modifier.fillMaxSize(), pull, indicator = { PullToRefreshDefaults.LoadingIndicator(pull, loading, Modifier.align(Alignment.TopCenter).padding(LocalBarAbove.current)) }) { content() }
 }
 
 /** What stands where nothing else can. */
 @Composable
 fun Empty(title: String, text: String, icon: ImageVector, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
-    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(LocalBarAbove.current).padding(bottom = LocalBarBelow.current), contentAlignment = Alignment.Center) {
         // In a list the list scrolls, and a second one inside is not allowed.
         val scroll = if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(scroll.widthIn(max = 420.dp).fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -81,4 +86,4 @@ fun Empty(title: String, text: String, icon: ImageVector, modifier: Modifier = M
 }
 
 @Composable
-fun Loading(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
+fun Loading(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().padding(LocalBarAbove.current), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }

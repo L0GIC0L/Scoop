@@ -2,6 +2,7 @@ package com.l0gic0l.materialnews.ui.settings
 
 import android.os.Build
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
@@ -54,7 +54,6 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.l0gic0l.materialnews.data.AccentColor
@@ -72,7 +71,6 @@ import com.l0gic0l.materialnews.data.OpenIn
 import com.l0gic0l.materialnews.data.PaletteStyle
 import com.l0gic0l.materialnews.data.Pictures
 import com.l0gic0l.materialnews.data.ScreenLock
-import com.l0gic0l.materialnews.data.ScreenTransition
 import com.l0gic0l.materialnews.data.ThemeMode
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.data.surprise
@@ -169,7 +167,7 @@ private val LIBRARIES = listOf(
 )
 
 /** Every page with the current values, built again whenever one of them changes. [updated] says when the news last came in, and [lists] how old the filter lists are. */
-internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, version: String, updated: String = "Not yet", lists: String = ""): List<SettingPage> {
+internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, version: String, updated: String = "Not yet", lists: String = "", liked: List<String> = emptyList()): List<SettingPage> {
     fun group(title: String? = null, build: Rows.() -> Unit) = SettingGroup(title, Rows(act).apply(build).list)
     val wallpaper = p.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     return listOf(
@@ -209,7 +207,6 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                     choice("Speed", Icons.Rounded.Speed, MotionSpeed.entries, p.motionSpeed, MotionSpeed::label) { copy(motionSpeed = it) }
                     switch("Reduce motion", "Turns off everything that moves only for its looks", Icons.Rounded.Animation, p.reduceMotion) { copy(reduceMotion = it) }
                 },
-                group("Moments") { choice("Opening a story", Icons.Rounded.OpenInFull, ScreenTransition.entries, p.transition, ScreenTransition::label) { copy(transition = it) } },
                 group("Touch") { choice("Vibration", Icons.Rounded.Vibration, HapticStrength.entries, p.haptics, HapticStrength::label) { copy(haptics = it) } },
             ),
         ),
@@ -228,7 +225,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                 },
                 group("For you") {
                     switch("Leave out what I read", null, Icons.Rounded.DoneAll, p.hideRead) { copy(hideRead = it) }
-                    action("Forget what I like", "The app learns from what you open. It never leaves the phone.", Icons.Rounded.Psychology, act.forget)
+                    action("Forget what I like", (if (liked.isEmpty()) "The app learns from what you open and what you read to the end." else "So far that is ${liked.joinToString(", ")}. The app learns it from what you open and read to the end.") + " It never leaves the phone.", Icons.Rounded.Psychology, act.forget)
                 },
             ),
         ),

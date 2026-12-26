@@ -3,6 +3,7 @@ package com.l0gic0l.materialnews.ui.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -60,7 +61,7 @@ fun SearchPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/** An app bar that is a search field; it takes the keyboard as soon as it opens. [hint] shows while it is empty. */
+/** A floating search field; it takes the keyboard as soon as it opens. [hint] shows while it is empty. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: () -> Unit) {
@@ -68,7 +69,7 @@ fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: 
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     val style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-    TopAppBar(
+    FloatingTop({ 1f }) { TopAppBar(
         title = {
             BasicTextField(
                 value = query,
@@ -91,7 +92,7 @@ fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: 
         actions = {
             if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Default.Close, contentDescription = "Clear search") }
         },
-        windowInsets = appBarInsets,
+        windowInsets = WindowInsets(0),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-    )
+    ) }
 }

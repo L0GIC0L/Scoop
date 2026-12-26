@@ -9,7 +9,7 @@ import kotlin.random.Random
 enum class LookPreset(val label: String, private val change: UiPrefs.() -> UiPrefs) {
     WALLPAPER("Material You", { this }),
     SUNRISE("Sunrise", {
-        copy(accent = AccentColor.ORANGE, palette = PaletteStyle.PLAYFUL, corners = Corners.EXTRA, backdrop = Backdrop.GLOW, headlines = HeadlineStyle.HEAVY, transition = ScreenTransition.RISE)
+        copy(accent = AccentColor.ORANGE, palette = PaletteStyle.PLAYFUL, corners = Corners.EXTRA, backdrop = Backdrop.GLOW, headlines = HeadlineStyle.HEAVY)
     }),
     OCEAN("Ocean", {
         copy(accent = AccentColor.CYAN, corners = Corners.ROUND, iconShape = IconShape.CIRCLE, backdrop = Backdrop.WAVES, arrival = Arrival.WIPE, headlines = HeadlineStyle.LIGHT)
@@ -24,11 +24,11 @@ enum class LookPreset(val label: String, private val change: UiPrefs.() -> UiPre
     MIDNIGHT("Midnight", { copy(theme = ThemeMode.DARK, pureBlack = true, accent = AccentColor.BLUE, backdrop = Backdrop.NONE, headlines = HeadlineStyle.LIGHT) }),
     TERMINAL("Terminal", {
         copy(theme = ThemeMode.DARK, pureBlack = true, accent = AccentColor.GREEN, corners = Corners.SHARP, iconShape = IconShape.SQUARE, backdrop = Backdrop.NONE, cardColors = false,
-            arrival = Arrival.WIPE, transition = ScreenTransition.FADE, motion = MotionStyle.SMOOTH)
+            arrival = Arrival.WIPE, motion = MotionStyle.SMOOTH)
     }),
     PAPER("Paper", {
         copy(theme = ThemeMode.LIGHT, palette = PaletteStyle.MONO, contrast = Contrast.MEDIUM, corners = Corners.SOFT, iconShape = IconShape.SQUARE, backdrop = Backdrop.NONE, cardColors = false,
-            arrival = Arrival.RISE, transition = ScreenTransition.SLIDE, motion = MotionStyle.SMOOTH)
+            arrival = Arrival.RISE, motion = MotionStyle.SMOOTH)
     }),
     ;
 
@@ -40,7 +40,7 @@ enum class LookPreset(val label: String, private val change: UiPrefs.() -> UiPre
 fun UiPrefs.withLookOf(other: UiPrefs) = copy(
     theme = other.theme, dynamicColor = other.dynamicColor, pureBlack = other.pureBlack, accent = other.accent, customHue = other.customHue,
     palette = other.palette, contrast = other.contrast, corners = other.corners, iconShape = other.iconShape, headlines = other.headlines,
-    cardColors = other.cardColors, backdrop = other.backdrop, motion = other.motion, transition = other.transition, arrival = other.arrival,
+    cardColors = other.cardColors, backdrop = other.backdrop, motion = other.motion, arrival = other.arrival,
 )
 
 /** A look put together by chance. Contrast stays as it was, for anyone who needs it. */
@@ -51,5 +51,5 @@ fun UiPrefs.surprise(random: Random = Random): UiPrefs = copy(
     corners = Corners.entries.random(random), iconShape = IconShape.entries.random(random),
     headlines = HeadlineStyle.entries.random(random),
     backdrop = (Backdrop.entries - Backdrop.NONE).random(random),
-    transition = ScreenTransition.entries.random(random), arrival = (Arrival.entries - Arrival.NONE).random(random),
+    arrival = (Arrival.entries - Arrival.NONE).random(random),
 )

@@ -16,7 +16,7 @@ data class Follow(val words: String, val place: Boolean = false)
 
 /** A story that was opened, and when. */
 @Serializable
-data class Opened(val story: Story, val at: Long)
+data class Opened(val story: Story, val at: Long, /** Read to its end. */ val finished: Boolean = false)
 
 /** Everything the person set up and did. */
 @Serializable

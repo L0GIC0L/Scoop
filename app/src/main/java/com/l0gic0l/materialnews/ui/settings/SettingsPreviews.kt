@@ -5,6 +5,7 @@ package com.l0gic0l.materialnews.ui.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.l0gic0l.materialnews.data.IconShape
 import com.l0gic0l.materialnews.data.LookPreset
-import com.l0gic0l.materialnews.data.ScreenTransition
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.ui.effects.PageBackdrop
@@ -70,6 +70,7 @@ import com.l0gic0l.materialnews.ui.expressive.Fitting
 import com.l0gic0l.materialnews.ui.expressive.RollingText
 import com.l0gic0l.materialnews.ui.expressive.ShapeBadge
 import com.l0gic0l.materialnews.ui.expressive.fitted
+import com.l0gic0l.materialnews.ui.motion.ScreenMotion
 import com.l0gic0l.materialnews.ui.motion.decorativeMotion
 import com.l0gic0l.materialnews.ui.motion.rememberSeconds
 import com.l0gic0l.materialnews.ui.motion.reveal
@@ -146,13 +147,13 @@ private fun PresetCard(preset: LookPreset, look: UiPrefs, scheme: ColorScheme, c
 @Composable
 internal fun MotionPreview(prefs: UiPrefs) {
     var round by remember { mutableIntStateOf(0) }
-    LaunchedEffect(prefs.motion, prefs.motionSpeed, prefs.transition, prefs.arrival, prefs.reduceMotion) { round++ }
+    LaunchedEffect(prefs.motion, prefs.motionSpeed, prefs.arrival, prefs.reduceMotion) { round++ }
     PreviewCard {
         Box(Modifier.clickable(onClickLabel = "Play again") { round++ }) {
             Row(Modifier.height(190.dp).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ScreenModel(prefs.transition, round)
+                ScreenModel(round)
                 Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                    Text("The way stories open", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 40.dp))
+                    Text("How pages open and go back", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 40.dp))
                     SpringModel(round)
                 }
             }
@@ -161,14 +162,19 @@ internal fun MotionPreview(prefs: UiPrefs) {
     }
 }
 
-/** A small phone on which a screen opens over the news. */
+/** A small phone on which a screen goes back, and opens again. */
 @Composable
-private fun ScreenModel(kind: ScreenTransition, round: Int) {
+private fun ScreenModel(round: Int) {
     val scheme = MaterialTheme.colorScheme
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val open = remember { Animatable(1f) }
+    var back by remember { mutableStateOf(true) }
     LaunchedEffect(round) {
-        open.snapTo(0f)
+        back = true
+        open.snapTo(1f)
+        delay(350)
+        open.animateTo(0f, tween(700))
+        back = false
         delay(350)
         open.animateTo(1f, spec)
     }
@@ -181,17 +187,9 @@ private fun ScreenModel(kind: ScreenTransition, round: Int) {
         Column(
             Modifier.fillMaxSize().graphicsLayer {
                 val p = open.value
-                when (kind) {
-                    ScreenTransition.GROW -> {
-                        scaleX = 0.2f + 0.8f * p
-                        scaleY = scaleX
-                        alpha = (p * 3f).coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0.28f, 0.34f)
-                    }
-                    ScreenTransition.SLIDE -> translationX = (1f - p) * size.width
-                    ScreenTransition.RISE -> translationY = (1f - p) * size.height
-                    ScreenTransition.FADE -> alpha = p.coerceIn(0f, 1f)
-                }
+                translationX = (1 - p) * size.width * if (back) ScreenMotion.GOES else ScreenMotion.COMES
+                alpha = p.coerceIn(0f, 1f)
+                if (back) { scaleX = 1 - (1 - ScreenMotion.SMALL) * (1 - p); scaleY = scaleX }
             }.background(scheme.primary, corner(16.dp)).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

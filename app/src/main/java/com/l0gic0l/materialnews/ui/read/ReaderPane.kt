@@ -111,7 +111,6 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
     }
     LaunchedEffect(web.finished) { if (web.finished > 0 && again && page && !web.address.contains("news.google.com") && !web.address.contains("consent.")) { again = false; fromPage(quiet = true) } }
 
-    BackHandler(onBack = onClose)
     BackHandler(page && web.canGoBack) { web.back() }
 
     val article = (text as? Text.There)?.article
@@ -150,7 +149,7 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
             if (page || web.made) WebPane(app, web, page, Modifier.fillMaxSize())
             if (!page) when (val t = text) {
                 Text.Coming -> Loading()
-                is Text.There -> ArticleView(story, t.article, colors, speech.at?.takeIf { !speech.paused }, onImage = {})
+                is Text.There -> ArticleView(story, t.article, colors, speech.at?.takeIf { !speech.paused }, onImage = {}, onEnd = { app.news.finish(story) })
                 is Text.Not -> Empty(if (t.offline) "Could not open the story" else "No text to show", t.why, if (t.offline) Icons.Rounded.CloudOff else Icons.AutoMirrored.Rounded.Article, action = if (t.offline) "Try again" else "Open the web page") { if (t.offline) attempts++ else page = true }
             }
             if (page && web.progress < 100) LinearProgressIndicator({ web.progress / 100f }, Modifier.fillMaxWidth())

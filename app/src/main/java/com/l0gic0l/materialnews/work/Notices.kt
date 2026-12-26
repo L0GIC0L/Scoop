@@ -35,7 +35,7 @@ object Notices {
     fun quiet(p: UiPrefs, minute: Int): Boolean = p.quiet && if (p.quietFrom <= p.quietTo) minute in p.quietFrom until p.quietTo else minute >= p.quietFrom || minute < p.quietTo
 
     fun briefing(edition: Edition): Notice? {
-        val top = edition.topics[Topic.TOP].orEmpty().take(5).map { it.lead }
+        val top = edition.briefing.map { it.lead }
         if (top.isEmpty()) return null
         return Notice(Channel.BRIEFING, "briefing", "Your briefing", top.first().title, top.map { it.title })
     }

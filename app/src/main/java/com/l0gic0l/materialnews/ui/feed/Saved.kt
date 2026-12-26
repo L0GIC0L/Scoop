@@ -1,6 +1,5 @@
 package com.l0gic0l.materialnews.ui.feed
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -32,10 +31,8 @@ fun SavedScreen(app: Model) {
             app.news.update { copy(history = emptyList()) }
             app.say("History cleared", "Undo") { app.news.update { copy(history = before) } }
         }) { Icon(Icons.Rounded.DeleteSweep, "Clear history") }
-    }) { m ->
-        Column(m) {
-            PageTabs(listOf("Read later", "History"), tab, listOf(Icons.Rounded.Bookmarks, Icons.Rounded.History)) { tab = it }
-            TabPages(tab, Modifier.weight(1f)) { t ->
+    }, tabs = { PageTabs(listOf("Read later", "History"), tab, listOf(Icons.Rounded.Bookmarks, Icons.Rounded.History)) { tab = it } }) { m ->
+            TabPages(tab, m) { t ->
                 val stories = remember(state, t) { (if (t == 0) state.saved else state.history.map { it.story }).map { Cluster(listOf(it)) } }
                 when {
                     stories.isNotEmpty() -> CardGrid { cards(stories) }
@@ -43,6 +40,5 @@ fun SavedScreen(app: Model) {
                     else -> Empty("Nothing read yet", "What you open is listed here, on this phone only.", Icons.Rounded.History)
                 }
             }
-        }
     }
 }

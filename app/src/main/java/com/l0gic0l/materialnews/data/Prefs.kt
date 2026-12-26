@@ -51,7 +51,6 @@ data class UiPrefs(
     // Motion
     val motion: MotionStyle = MotionStyle.BOUNCY,
     val motionSpeed: MotionSpeed = MotionSpeed.NORMAL,
-    val transition: ScreenTransition = ScreenTransition.GROW,
     val arrival: Arrival = Arrival.POP,
     /** Turns off everything that moves only for its looks. */
     val reduceMotion: Boolean = false,

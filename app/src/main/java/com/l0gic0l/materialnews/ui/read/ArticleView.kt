@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -90,6 +91,8 @@ import com.l0gic0l.materialnews.ui.story.SourceLine
 import com.l0gic0l.materialnews.ui.story.WebPicture
 import com.l0gic0l.materialnews.ui.theme.LocalPrefs
 import com.l0gic0l.materialnews.ui.theme.corner
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** What the reader writes on, and with. */
 class PaperColors(val paper: Color, val ink: Color, val faint: Color, val accent: Color, val raised: Color)
@@ -112,12 +115,18 @@ internal fun readerLetters(prefs: UiPrefs, size: Float = 17f, spacing: Float = p
 
 private fun UiPrefs.letters(size: Float = 17f, spacing: Float = readerSpacing / 100f) = (size * readerSize / 100f).let { TextStyle(fontFamily = family(), fontSize = it.sp, lineHeight = (it * spacing).sp) }
 
-/** The text of a story as a page to scroll. [spoken] is the block that is being read aloud. */
+/** The text of a story as a page to scroll. [spoken] is the block that is being read aloud. [onEnd] is called once most of it has been read. */
 @Composable
-fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int?, onImage: (String) -> Unit) {
+fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int?, onImage: (String) -> Unit, onEnd: () -> Unit = {}) {
     val prefs = LocalPrefs.current
     val list = rememberLazyListState()
     val done by remember { derivedStateOf { list.layoutInfo.let { i -> val last = i.visibleItemsInfo.lastOrNull(); if (last == null || i.totalItemsCount < 2) 0f else if (!list.canScrollForward) 1f else (last.index.toFloat() / i.totalItemsCount) } } }
+    LaunchedEffect(story.url) {
+        // Whoever only leafs through to the end has not read it.
+        delay(8_000)
+        snapshotFlow { done }.first { it >= 0.75f }
+        onEnd()
+    }
     // The voice takes the page along.
     LaunchedEffect(spoken) { if (spoken != null && list.layoutInfo.visibleItemsInfo.none { it.index == spoken + 1 && it.offset < list.layoutInfo.viewportEndOffset * 2 / 3 }) list.animateScrollToItem(spoken + 1, -120) }
     Box(Modifier.fillMaxSize().background(colors.paper), contentAlignment = Alignment.TopCenter) {

@@ -28,9 +28,6 @@ enum class MotionStyle(val label: String) { BOUNCY("Bouncy"), SMOOTH("Smooth") }
 /** Length of every animation relative to the default. */
 enum class MotionSpeed(val label: String, val factor: Float) { SLOW("Slow", 1.7f), NORMAL("Normal", 1f), FAST("Fast", 0.6f) }
 
-/** How a screen opens. */
-enum class ScreenTransition(val label: String) { GROW("Grow"), SLIDE("Slide"), RISE("Rise"), FADE("Fade") }
-
 /** How cards arrive. */
 enum class Arrival(val label: String) { POP("Pop"), RISE("Rise"), FLIP("Flip"), WIPE("Wipe"), NONE("None") }
 
