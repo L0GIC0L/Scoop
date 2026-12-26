@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -166,12 +167,13 @@ class News(
         return problem?.let(::words) ?: "Nothing found"
     }
 
-    /** What is known about [words]: found by a search, or among the stories that are here anyway. */
-    fun about(words: String, found: Map<String, Fetched> = _found.value, edition: Edition = _edition.value): List<Cluster> {
+    /** What is known about [words]: found by a search, or among the stories that are here anyway. It reads all of them, which takes a while. */
+    suspend fun about(words: String, found: Map<String, Fetched> = _found.value, edition: Edition = _edition.value): List<Cluster> = withContext(compute) {
         val s = _state.value
-        val here = edition.all.flatMap { it.stories }.filter { Taste.matches(it, Follow(words)) }
+        val about = Taste.matcher(Follow(words))
+        val here = edition.all.flatMap { it.stories }.filter { ensureActive(); about(it) }
         val there = found[words.trim().lowercase()]?.stories.orEmpty()
-        return Grouping.group((here + there).filter { it.source !in s.muted }.distinctBy { it.url }, clock()).sortedByDescending { it.newest }
+        Grouping.group((here + there).filter { it.source !in s.muted }.distinctBy { it.url }, clock()).sortedByDescending { it.newest }
     }
 
     fun from(source: Source, edition: Edition = _edition.value): List<Cluster> =

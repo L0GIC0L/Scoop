@@ -17,9 +17,12 @@ object Grouping {
         its just last like live look make man may me more most my new news no not now of off on one only or other our out over people said say says see she should so some still take than that the their them then there these they this those
         three time to told top two up update updates us very video was way we were what when where which while who why will with woman would year years you your watch here's it's what's""".split(Regex("\\s+")).toSet()
 
+    private val MARKS = Regex("\\p{M}+")
+    private val BETWEEN = Regex("[^\\p{L}\\p{N}']+")
+
     /** The words of [text] that say something, without their endings. */
     fun words(text: String): List<String> =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('’', '\'').split(Regex("[^\\p{L}\\p{N}']+"))
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(MARKS, "").replace('’', '\'').split(BETWEEN)
             .map { it.trim('\'').removeSuffix("'s") }.filter { it.length > 1 && it !in STOP }.map(::stem)
 
     private fun stem(word: String): String = when {

@@ -59,6 +59,8 @@ fun FollowingScreen(app: Model, go: Ways) {
     val status by app.news.status.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.follows, status.at) { state.follows.forEach { app.news.search(it.words, every = 30 * 60) } }
+    var known by remember { mutableStateOf(emptyMap<String, List<Cluster>>()) }
+    LaunchedEffect(state.follows, found, edition) { for (f in state.follows) known += f.words to app.news.about(f.words, found, edition) }
     val favorites = remember(state) { app.news.sources(state).filter { it.id in state.favorites } }
     PageScaffold(
         "Following", onBack = null,
@@ -70,7 +72,7 @@ fun FollowingScreen(app: Model, go: Ways) {
         } else Refreshing(status.loading, { app.refresh() }, m) {
             CardGrid {
                 for (f in state.follows) item("f:${f.words}") {
-                    val clusters = remember(f, found, edition) { app.news.about(f.words, found, edition) }
+                    val clusters = known[f.words].orEmpty()
                     Followed(f.words, { Icon(if (f.place) Icons.Rounded.Place else Icons.Rounded.Tag, null, tint = MaterialTheme.colorScheme.primary) }, clusters, "Looking for stories…") { go.topic(f.words) }
                 }
                 for (s in favorites) item("s:${s.id}") {

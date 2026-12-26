@@ -2,6 +2,8 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import com.l0gic0l.materialnews.news.Fetched
+import com.l0gic0l.materialnews.news.Edition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -95,14 +97,15 @@ fun SearchScreen(app: Model, go: Ways, onBack: () -> Unit) {
             across("publishers") { SectionTitle("Publishers") }
             for (s in app.news.sources(state).filter { app.news.isOn(it, state) }) item("s:${s.id}") { SourceRow(app, s, state, onOpen = { go.source(s.id) }) }
         } else {
-            val clusters = remember(words, found, edition) { app.news.about(words, found, edition) }
+            val known = rememberAbout(app, words, found, edition)
+            val clusters = known.orEmpty()
             val sources = remember(words, state) { app.news.sources(state).filter { it.name.contains(words, true) }.take(4) }
             CardGrid(m) {
                 across("follow") { FollowButton(app, words) }
                 for (s in sources) item("s:${s.id}") { SourceRow(app, s, state, onOpen = { go.source(s.id) }) }
                 if (clusters.isNotEmpty()) across("all") {
                     Stack(clusters.take(30)) { c, shape -> StoryRow(c.lead, shape, c) }
-                } else if (busy) across("busy") { Loading(Modifier.padding(48.dp)) }
+                } else if (busy || known == null) across("busy") { Loading(Modifier.padding(48.dp)) }
                 else if (sources.isEmpty()) across("none") { Empty("Nothing found", problem?.takeIf { it != "Nothing found" } ?: "Try fewer or other words.", Icons.Rounded.SearchOff) }
             }
         }
@@ -119,6 +122,14 @@ private fun FollowButton(app: Model, words: String) {
     }
 }
 
+/** What is known about [words], or null until that has been found out. What was known stays until there is more. */
+@Composable
+fun rememberAbout(app: Model, words: String, found: Map<String, Fetched>, edition: Edition): List<Cluster>? {
+    var known by remember(words) { mutableStateOf<List<Cluster>?>(null) }
+    LaunchedEffect(words, found, edition) { known = app.news.about(words, found, edition) }
+    return known
+}
+
 /** Everything about some words. */
 @Composable
 fun TopicScreen(app: Model, words: String, onBack: () -> Unit) {
@@ -129,10 +140,11 @@ fun TopicScreen(app: Model, words: String, onBack: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     fun look(every: Int) = scope.launch { busy = true; problem = app.news.search(words, every); busy = false }
     LaunchedEffect(words) { look(10 * 60) }
-    val clusters = remember(words, found, edition) { app.news.about(words, found, edition) }
+    val known = rememberAbout(app, words, found, edition)
+    val clusters = known.orEmpty()
     PageScaffold(words, onBack) { m ->
         Refreshing(busy, { look(0) }, m) {
-            if (clusters.isEmpty() && !busy) Empty("Nothing found", problem ?: "There is nothing new about this.", Icons.Rounded.SearchOff, action = "Try again") { look(0) }
+            if (known != null && clusters.isEmpty() && !busy) Empty("Nothing found", problem ?: "There is nothing new about this.", Icons.Rounded.SearchOff, action = "Try again") { look(0) }
             else CardGrid {
                 across("follow") { FollowButton(app, words) }
                 cards(clusters, firstLarge = true)

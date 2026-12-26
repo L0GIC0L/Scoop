@@ -76,7 +76,7 @@ fun ForYouScreen(app: Model, go: Ways) {
     val now = LocalNow.current
     val place = state.follows.firstOrNull { it.place }
     LaunchedEffect(place, status.at) { if (place != null) app.news.search(place.words, every = 30 * 60) }
-    val near = if (place == null) emptyList() else remember(place, found, edition) { app.news.about(place.words, found, edition).take(3) }
+    val near = if (place == null) emptyList() else rememberAbout(app, place.words, found, edition).orEmpty().take(3)
 
     val grid = rememberLazyStaggeredGridState()
     // The questions of the first start take most of the page. Once they are gone, it begins at its top.

@@ -45,10 +45,11 @@ object Taste {
     }
 
     /** Whether [story] is about what is followed. */
-    fun matches(story: Story, follow: Follow): Boolean {
+    fun matches(story: Story, follow: Follow): Boolean = matcher(follow)(story)
+
+    /** The same for many stories. */
+    fun matcher(follow: Follow): (Story) -> Boolean {
         val wanted = Grouping.words(follow.words)
-        if (wanted.isEmpty()) return false
-        val there = Grouping.words(story.title).toSet() + Grouping.words(story.summary)
-        return wanted.all { it in there }
+        return { story -> wanted.isNotEmpty() && (Grouping.words(story.title).toSet() + Grouping.words(story.summary)).containsAll(wanted) }
     }
 }
