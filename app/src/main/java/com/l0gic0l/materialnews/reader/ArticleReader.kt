@@ -34,16 +34,17 @@ object ArticleReader {
         val found = runCatching { Readability4J(url, doc).parse() }.getOrNull() ?: return null
         val picked = found.articleContent ?: return null
         // It picks the box with the most text, and can miss the paragraphs before it where a page puts them in boxes of their own.
-        val body = whole?.takeIf { w -> misses(picked, w) }?.also(::strip) ?: picked
+        val rest = whole?.takeIf { w -> misses(picked, w) }?.also(::strip)
+        val body = rest ?: picked
         body.select(JUNK).remove()
         val blocks = Blocks(url).apply { take(body) }.done()
         // The title of a page often ends with the name of the site; its first heading does not.
         val named = (found.title ?: doc.title()).trim()
         val title = headings.firstOrNull { it.length > 3 && named.startsWith(it, true) && (it.length > 10 || named.drop(it.length).trimStart().firstOrNull()?.isLetterOrDigit() != true) } ?: named
-        val clean = tidy(blocks, title)
+        val (clean, caption) = captioned(tidy(blocks, title).let { if (rest != null) opened(it) else it })
         if (clean.sumOf { b -> b.text.split(' ').size } < LEAST) return null
         val pictured = clean.take(4).any { it.kind == BlockKind.IMAGE }
-        val all = if (!pictured && lead != null && clean.none { it.image?.let(::name) == name(lead) }) listOf(Block(BlockKind.IMAGE, image = lead)) + clean else clean
+        val all = if (!pictured && lead != null && clean.none { it.image?.let(::name) == name(lead) }) listOf(Block(BlockKind.IMAGE, caption, image = lead)) + clean else clean
         val byline = found.byline?.replace(Regex("\\s+"), " ")?.trim()?.removePrefix("By ")?.removePrefix("by ")?.takeIf { it.isNotEmpty() && it.length < 100 }
         return Article(title, byline, all)
     }
@@ -86,6 +87,28 @@ object ArticleReader {
         val fork = mine.indices.firstOrNull { it >= its.size || mine[it] !== its[it] } ?: return false
         return fork < its.size && mine[fork].siblingIndex() < its[fork].siblingIndex()
     }
+
+    /** Without the names, dates and buttons between the headline and the first paragraph. */
+    private fun opened(blocks: List<Block>): List<Block> {
+        val from = blocks.indexOfFirst { it.kind == BlockKind.TEXT && it.text.length > 60 && !CAPTION.containsMatchIn(it.text) }
+        return blocks.filterIndexed { i, b -> i >= from || b.kind == BlockKind.IMAGE || CAPTION.containsMatchIn(b.text) || b.text.length > 60 }
+    }
+
+    /** Puts captions that stand as paragraphs of their own under their pictures. The second is one whose picture is not there. */
+    private fun captioned(blocks: List<Block>): Pair<List<Block>, String> {
+        val out = ArrayList<Block>()
+        var lost = ""
+        for (b in blocks) {
+            if (b.kind != BlockKind.TEXT || !CAPTION.containsMatchIn(b.text)) { out += b; continue }
+            val words = b.text.replace(CAPTION, "")
+            val last = out.lastOrNull()
+            if (last?.kind == BlockKind.IMAGE) { if (last.text.isEmpty()) out[out.lastIndex] = last.copy(text = words) } else if (out.isEmpty()) lost = words
+        }
+        return out to lost
+    }
+
+    /** Said to those who cannot see the picture. */
+    private val CAPTION = Regex("^Image caption,\\s*")
 
     private fun name(url: String) = url.substringBefore('?').substringAfterLast('/')
 

@@ -66,7 +66,7 @@ object FeedReader {
         return (plain?.text()?.trim() ?: atom?.let { it.absUrl("href").ifEmpty { it.attr("href") } } ?: guid)
     }
 
-    /** The largest picture there is, but none that is only there to count readers. */
+    /** The largest picture there is, but none that is only there to count readers, and no stamp of 60 pixels, as CBS has them. */
     private fun image(item: Element, description: String, body: String?): String? {
         val media = item.getAllElements().filter { it.normalName() in setOf("media:content", "media:thumbnail", "enclosure") }
             .filter { e -> e.attr("type").let { it.isEmpty() || it.startsWith("image") } && e.attr("medium").let { it.isEmpty() || it == "image" } && e.attr("url").isNotEmpty() && !e.attr("url").contains(Regex("\\.(mp4|mp3|m3u8)(\\?|$)")) }
@@ -74,7 +74,7 @@ object FeedReader {
         val named = item.children().firstOrNull { it.normalName() in setOf("news:image", "image", "itunes:image") }?.let { it.attr("href").ifEmpty { it.child("url")?.text() ?: it.text() } }
         val inside = { listOfNotNull(description, body).firstNotNullOfOrNull { html -> if ('<' !in html) null else Jsoup.parse(html).select("img[src]").firstOrNull { it.attr("width").toIntOrNull().let { w -> w == null || w > 60 } }?.attr("src") } }
         val found = listOf(media, named).firstOrNull { !it.isNullOrBlank() } ?: inside()
-        return found?.trim()?.let { if (it.startsWith("//")) "https:$it" else it }?.replaceFirst(Regex("^http://"), "https://")?.takeIf(Links::isWeb)?.let(::larger)
+        return found?.trim()?.let { if (it.startsWith("//")) "https:$it" else it }?.replaceFirst(Regex("^http://"), "https://")?.takeIf { Links.isWeb(it) && "/60x60/" !in it }?.let(::larger)
     }
 
     /** The BBC gives small pictures and has large ones. */

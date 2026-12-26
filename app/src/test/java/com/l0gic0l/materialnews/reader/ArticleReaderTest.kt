@@ -41,16 +41,17 @@ class ArticleReaderTest {
     /** The parts of a story in boxes of their own, with ads between them, as on the BBC's pages. */
     @Test fun keepsTheFirstPartOfAPageInParts() {
         fun part(vararg p: String) = "<div class=\"part\"><div><div><div><div>" + p.joinToString("") { "<p>$it</p>" } + "</div></div></div></div></div>"
-        val page = "<html><head><title>Crowd crush in the north - Example</title></head><body><main><article><div><h1>Crowd crush in the north</h1></div><div><span>Ada Writer</span></div>" +
+        val page = "<html><head><title>Crowd crush in the north - Example</title><meta property=\"og:image\" content=\"https://news.example.com/o.jpg\"></head><body><main><article><div><h1>Crowd crush in the north</h1></div><div><p><span>Image caption, </span>The incident took place at the state government house, in the north-east of the country</p></div><div><div>By<b>Ada Writer</b></div><div>Published</div><div><time>1 hour ago</time></div></div>" +
             part("<b>At least 21 people have been killed and several injured in a crowd crush in the north, the police said.</b>", "Hundreds had gathered for food on Friday, a statement said.") + "<div class=\"ad-slot\"><p>Advertisement</p></div>" +
             part((1..4).joinToString(" ") { "Large crowds had also gathered in the capital, at the office of a campaign, after rumours spread, that rice, oil, and flour would be handed out there." }, "The crush there killed at least 19 people, with 16 others injured, and the group denied it had organised a hand-out, while an inquiry, the police said, is under way.", "The president, who was elsewhere, expressed his condolences to the families, and called for better planning, more helpers, and shorter lines.") +
             "<figure><img src=\"/b.jpg\" width=\"800\"></figure>" + part("The town will hold a service on Sunday, and the market stays closed until then, its mayor said in the evening.", "Schools open again on the fourth of January, a week later than planned, so that the halls can be used for help.") +
             "<div><ul><li><a href=\"/a\">Another story that is linked at the end of the page</a></li></ul></div></article></main></body></html>"
         val text = ArticleReader.read(page, "https://news.example.com/x")!!.blocks.map { it.text }
-        assertTrue("$text", text.first().startsWith("At least 21 people"))
+        assertEquals("The incident took place at the state government house, in the north-east of the country", text.first())
+        assertTrue("$text", text[1].startsWith("At least 21 people"))
         assertTrue("$text", text.any { it.startsWith("The president") })
         assertTrue("$text", text.last().startsWith("Schools open again"))
-        assertTrue("$text", text.none { "Another story" in it || it == "Ada Writer" })
+        assertTrue("$text", text.none { "Another story" in it || "Ada Writer" in it || it == "Published" })
     }
 
     @Test fun shortHeadlinesLoseTheNameOfTheSiteToo() = assertEquals("Newspaper", ArticleReader.read(Fixtures.PAGE.replace("<h1>Volcano wakes near Grindavik</h1>", "<h1>Newspaper</h1>").replace("Volcano wakes near Grindavik - Example News", "Newspaper - Wikipedia"), "https://a.com/x")!!.title)

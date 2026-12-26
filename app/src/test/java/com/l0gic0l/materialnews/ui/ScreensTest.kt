@@ -27,7 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -121,8 +121,11 @@ class ScreensTest {
         start(AppState(still))
         compose.onNodeWithText("What do you like to read?").assertIsDisplayed()
         shot("phone_welcome")
+        compose.onNodeWithText("Not now").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f) }
         compose.onNodeWithText("Not now").performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("Search topics and publishers").assertIsDisplayed()
         compose.onNodeWithText("What do you like to read?").assertDoesNotExist()
     }
 

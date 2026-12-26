@@ -28,6 +28,8 @@ scroll_down; scroll_down; shot 03-picks
 read=0
 for n in 1 2 3; do
   open_at home
+  # The page is where it was left.
+  for _ in 1 2 3; do adb shell input swipe $((W / 2)) $((H * 4 / 10)) $((W / 2)) $((H * 6 / 10)) 100; done; sleep 2
   tap "$n" || continue
   for _ in $(seq 1 15); do sleep 1; dump && find_node "min read" --contains >/dev/null && read=1 && break; done
   [ $read = 1 ] && break

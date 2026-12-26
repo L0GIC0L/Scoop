@@ -61,6 +61,8 @@ class FeedReaderTest {
         assertEquals("https://www.bing.com/th?id=1&pid=News", f.stories[0].image)
     }
 
+    @Test fun stampsAreNoPictures() = assertNull(read("""<rss><channel><title>CBS</title><item><title>a</title><link>https://a.com/1</link><image>https://assets1.cbsnewsstatic.com/hub/i/r/2026/12/26/a/thumbnail/60x60/b/c.jpg</image></item></channel></rss>""")!!.stories.single().image)
+
     @Test fun aPageIsNoFeedButCanTellOfOne() {
         val html = """<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head><body>Hi</body></html>"""
         assertNull(read(html))

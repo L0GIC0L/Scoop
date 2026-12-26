@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,7 +76,12 @@ fun ForYouScreen(app: Model, go: Ways) {
     val now = LocalNow.current
     val place = state.follows.firstOrNull { it.place }
     LaunchedEffect(place, status.at) { if (place != null) app.news.search(place.words, every = 30 * 60) }
-    val near = if (place == null) emptyList() else androidx.compose.runtime.remember(place, found, edition) { app.news.about(place.words, found, edition).take(3) }
+    val near = if (place == null) emptyList() else remember(place, found, edition) { app.news.about(place.words, found, edition).take(3) }
+
+    val grid = rememberLazyStaggeredGridState()
+    // The questions of the first start take most of the page. Once they are gone, it begins at its top.
+    var asks by remember { mutableStateOf(!state.welcomed) }
+    LaunchedEffect(state.welcomed) { if (asks && state.welcomed) { asks = false; grid.scrollToItem(0) } }
 
     PageScaffold(
         greeting(Instant.ofEpochSecond(now).atZone(ZoneId.systemDefault()).hour), onBack = null, subtitle = day(now),
@@ -91,7 +98,7 @@ fun ForYouScreen(app: Model, go: Ways) {
                 else Loading()
                 return@Refreshing
             }
-            CardGrid {
+            CardGrid(state = grid) {
                 across("search") { SearchPill("Search topics and publishers", go.search, Modifier.fillMaxWidth()) }
                 status.problem?.let { p -> across("problem") { Notice(p) { app.refresh() } } }
                 if (!state.welcomed) across("welcome") { Welcome(app) }
