@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -166,7 +165,6 @@ import com.l0gic0l.materialnews.ui.story.StoryMenu
 import com.l0gic0l.materialnews.ui.theme.LocalCorners
 import com.l0gic0l.materialnews.ui.theme.LocalDark
 import com.l0gic0l.materialnews.ui.theme.NewsTheme
-import com.l0gic0l.materialnews.ui.theme.corner
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -310,7 +308,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                     // Beside the list a story is a panel in the color of the cards, from the top of the window to its bottom.
                     val scheme = MaterialTheme.colorScheme.let { if (pair) it.copy(surface = it.surfaceContainer, background = it.surfaceContainer) else it }
                     MaterialTheme(scheme, MaterialTheme.motionScheme) {
-                        Box((if (pair) m.clip(corner(28.dp).copy(topEnd = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))) else m).background(scheme.background)) {
+                        Box(m.background(scheme.background)) {
                             if (story != null) key(story.url) { ReaderPane(app, story, app::close) }
                         }
                     }
@@ -453,7 +451,15 @@ private fun Halves(open: Boolean, onClose: () -> Unit, motion: ScreenMotion, pag
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     placed.placeWithLayer(left, 0) {
                         if (slide == 1f && fade == 1f) return@placeWithLayer
-                        if (pair) { translationX = size.width * (1 - slide).coerceAtLeast(0f); return@placeWithLayer }
+                        if (pair) {
+                            // At rest its edge is straight, so that it closes with the bar and the background beside it. On its way it is a card.
+                            val away = (1 - slide).coerceIn(0f, 1f)
+                            translationX = size.width * away
+                            val r = round * (away * 10).coerceAtMost(1f)
+                            shape = RoundedCornerShape(topStart = r, bottomStart = r)
+                            clip = true
+                            return@placeWithLayer
+                        }
                         alpha = fade
                         translationX = size.width * (1 - slide) * if (back) ScreenMotion.GOES else ScreenMotion.COMES
                         if (back) {

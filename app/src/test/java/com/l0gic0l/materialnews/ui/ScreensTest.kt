@@ -1,5 +1,7 @@
 package com.l0gic0l.materialnews.ui
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
@@ -347,6 +349,16 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.3f)) }
         shot("front_story_scrolled")
+        val panel = compose.onNodeWithTag("reader").fetchSemanticsNode().boundsInRoot
+        val seen = compose.onRoot().captureToImage().toPixelMap()
+        val x = panel.left.toInt() + 2
+        for (y in listOf(1, seen.height - 2)) assertEquals("the panel's edge is straight at $y", seen[x + 100, 5], seen[x, y])
+        val on = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread { on.dispatchOnBackStarted(BackEventCompat(0f, 900f, 0f, BackEventCompat.EDGE_LEFT)); on.dispatchOnBackProgressed(BackEventCompat(400f, 900f, 0.5f, BackEventCompat.EDGE_LEFT)) }
+        shot("front_back_gesture")
+        compose.runOnUiThread { on.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(panel.left, compose.onNodeWithTag("reader").fetchSemanticsNode().boundsInRoot.left, 1f)
         back()
         compose.onNodeWithTag("reader").assertDoesNotExist()
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.3f), Offset(width * 0.3f, height * 0.9f)) }
