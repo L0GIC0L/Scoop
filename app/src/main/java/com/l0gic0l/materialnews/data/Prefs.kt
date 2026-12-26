@@ -46,6 +46,7 @@ data class UiPrefs(
     /** Each section's badge in a color of its own. */
     val cardColors: Boolean = true,
     val backdrop: Backdrop = Backdrop.GLOW,
+    val topBar: TopBar = TopBar.EDGE,
     val screenLock: ScreenLock = ScreenLock.AUTO,
 
     // Motion

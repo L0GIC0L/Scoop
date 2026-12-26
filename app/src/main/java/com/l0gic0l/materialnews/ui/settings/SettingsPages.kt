@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.WebAsset
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
@@ -72,6 +73,7 @@ import com.l0gic0l.materialnews.data.PaletteStyle
 import com.l0gic0l.materialnews.data.Pictures
 import com.l0gic0l.materialnews.data.ScreenLock
 import com.l0gic0l.materialnews.data.ThemeMode
+import com.l0gic0l.materialnews.data.TopBar
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.data.surprise
 import com.l0gic0l.materialnews.ui.clockWords
@@ -195,6 +197,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                     choice("Corners", Icons.Rounded.RoundedCorner, Corners.entries, p.corners, Corners::label) { copy(corners = it) }
                     choice("Icon shape", Icons.Rounded.Interests, IconShape.entries, p.iconShape, IconShape::label) { copy(iconShape = it) }
                     choice("Background", Icons.Rounded.AutoAwesome, Backdrop.entries, p.backdrop, Backdrop::label, "What moves behind the cards") { copy(backdrop = it) }
+                    choice("Top bar", Icons.Rounded.WebAsset, TopBar.entries, p.topBar, TopBar::label, "What it looks like once a page scrolls below it") { copy(topBar = it) }
                 },
                 group("Screen") { choice("Rotation", Icons.Rounded.ScreenRotation, ScreenLock.entries, p.screenLock, ScreenLock::label) { copy(screenLock = it) } },
             ),

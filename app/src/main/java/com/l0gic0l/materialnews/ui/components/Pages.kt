@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,11 +37,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -48,8 +55,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.l0gic0l.materialnews.data.TopBar
+import com.l0gic0l.materialnews.ui.effects.LocalSharedBackdrop
 import com.l0gic0l.materialnews.ui.effects.PageBackdrop
 import com.l0gic0l.materialnews.ui.effects.rememberParticleState
+import com.l0gic0l.materialnews.ui.theme.LocalCorners
 import com.l0gic0l.materialnews.ui.theme.LocalPrefs
 import com.l0gic0l.materialnews.ui.theme.corner
 
@@ -67,23 +77,41 @@ val floatingColor: Color @Composable get() = MaterialTheme.colorScheme.surfaceCo
 val floatingShape: Shape @Composable get() = corner(32.dp)
 
 /**
- * A bar that floats over the top of a page as a pill. At [fill] 0 there is nothing but what is on it; as [fill] goes to 1
- * the pill appears, and the page fades out towards the edge of the screen behind it.
+ * The bar at the top of a page. At [fill] 0 there is nothing but what is on it, and as [fill] goes to 1 its background
+ * appears: across the whole width, with corners that curve down into the page as if it slid under, or as a floating pill.
  */
 @Composable
-internal fun FloatingTop(fill: () -> Float, bar: @Composable () -> Unit) {
-    val edge = MaterialTheme.colorScheme.background
-    val color = floatingColor
-    Box(
-        Modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(edge, edge.copy(alpha = 0f))), alpha = fill().coerceIn(0f, 1f)) }
-            .windowInsetsPadding(appBarInsets).padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Column(Modifier.clip(floatingShape).drawBehind { drawRect(color, alpha = fill().coerceIn(0f, 1f)) }) { bar() }
+internal fun PageTop(fill: () -> Float, bar: @Composable () -> Unit) {
+    if (LocalPrefs.current.topBar == TopBar.FLOATING) {
+        val edge = MaterialTheme.colorScheme.background
+        val color = floatingColor
+        Box(
+            Modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(edge, edge.copy(alpha = 0f))), alpha = fill().coerceIn(0f, 1f)) }
+                .windowInsetsPadding(appBarInsets).padding(horizontal = 8.dp, vertical = 4.dp),
+        ) { Column(Modifier.clip(floatingShape).drawBehind { drawRect(color, alpha = fill().coerceIn(0f, 1f)) }) { bar() } }
+    } else {
+        val color = MaterialTheme.colorScheme.surfaceContainerHigh
+        val round = 28.dp * LocalCorners.current
+        Column(Modifier.fillMaxWidth().drawWithCache {
+            val path = barWithInvertedCorners(size, round.toPx())
+            onDrawBehind { drawPath(path, color, alpha = fill().coerceIn(0f, 1f)) }
+        }.windowInsetsPadding(appBarInsets)) { bar() }
     }
 }
 
+/** A bar of [size] and, below its two ends, what is left of a square of [r] when a rounded page is cut out of it. */
+private fun barWithInvertedCorners(size: Size, r: Float) = Path().apply {
+    moveTo(0f, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width, size.height + r)
+    if (r > 0f) arcTo(Rect(size.width - 2 * r, size.height, size.width, size.height + 2 * r), 0f, -90f, false)
+    lineTo(r, size.height)
+    if (r > 0f) arcTo(Rect(0f, size.height, 2 * r, size.height + 2 * r), -90f, -90f, false)
+    close()
+}
+
 /**
- * A screen with a back arrow, unless [onBack] is null, and a large title that shrinks into a floating pill as the page
+ * A screen with a back arrow, unless [onBack] is null, and a large title that shrinks into the bar as the page
  * scrolls under it. [actions] sit at the end of the bar and [tabs] below it. A [floating] button stays where it is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,7 +135,7 @@ internal fun PageScaffold(
         contentWindowInsets = WindowInsets.safeDrawing.union(WindowInsets.navigationBars.add(WindowInsets(bottom = LocalBarBelow.current))),
         floatingActionButton = floating,
         topBar = {
-            FloatingTop({ if (large) behaviour.state.collapsedFraction else under }) {
+            PageTop({ if (large) behaviour.state.collapsedFraction else under }) {
                 val name: @Composable () -> Unit = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (large) MediumFlexibleTopAppBar(name, subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = back, actions = actions, windowInsets = WindowInsets(0), colors = clear, scrollBehavior = behaviour)
                 else TopAppBar(name, navigationIcon = back, actions = actions, windowInsets = WindowInsets(0), colors = clear, scrollBehavior = behaviour)
@@ -116,20 +144,11 @@ internal fun PageScaffold(
         },
     ) { padding ->
         Box {
-            PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize().then(if (LocalBarBelow.current > 0.dp) Modifier else Modifier.fadingSides()))
+            val shared = LocalSharedBackdrop.current
+            if (shared != null) Spacer(Modifier.fillMaxSize().clipToBounds().drawBehind { val at = shared.at(); translate(-at.x, -at.y) { drawLayer(shared.layer) } })
+            else PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize())
             UnderBars(padding, content)
         }
-    }
-}
-
-/** Lets what is drawn run out into the background at both sides, for a page that has something else beside it. */
-@Composable
-private fun Modifier.fadingSides(): Modifier {
-    val edge = MaterialTheme.colorScheme.background
-    return drawWithContent {
-        drawContent()
-        val part = (56.dp.toPx() / size.width).coerceAtMost(0.5f)
-        drawRect(Brush.horizontalGradient(0f to edge, part to edge.copy(alpha = 0f), 1 - part to edge.copy(alpha = 0f), 1f to edge))
     }
 }
 

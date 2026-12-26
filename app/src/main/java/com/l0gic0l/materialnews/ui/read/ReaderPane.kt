@@ -62,7 +62,7 @@ import com.l0gic0l.materialnews.news.attempt
 import com.l0gic0l.materialnews.reader.Article
 import com.l0gic0l.materialnews.ui.Model
 import com.l0gic0l.materialnews.ui.components.appBarInsets
-import com.l0gic0l.materialnews.ui.expressive.ConnectedChoice
+import com.l0gic0l.materialnews.ui.expressive.PillSwitch
 import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.Loading
 import com.l0gic0l.materialnews.ui.story.LocalStories
@@ -121,7 +121,7 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = {
-                    ConnectedChoice(listOf("Reader", "Web"), if (page) 1 else 0, Modifier.padding(end = 4.dp).size(width = 168.dp, height = 48.dp)) { i ->
+                    PillSwitch(listOf("Reader", "Web"), if (page) 1 else 0, Modifier.padding(end = 4.dp).size(width = 168.dp, height = 48.dp)) { i ->
                         app.speaker.stop()
                         if (i == 1) { again = false; page = true } else if (article != null) page = false else if (page && web.finished > 0) scope.launch { fromPage(quiet = false) } else page = false
                     }

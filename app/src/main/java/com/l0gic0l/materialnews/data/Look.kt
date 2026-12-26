@@ -31,6 +31,9 @@ enum class MotionSpeed(val label: String, val factor: Float) { SLOW("Slow", 1.7f
 /** How cards arrive. */
 enum class Arrival(val label: String) { POP("Pop"), RISE("Rise"), FLIP("Flip"), WIPE("Wipe"), NONE("None") }
 
+/** The bar at the top while a page scrolls below it: across the whole width with corners curving down at its ends, or a pill that floats. */
+enum class TopBar(val label: String) { EDGE("Edge to edge"), FLOATING("Floating") }
+
 /** What moves behind the cards. */
 enum class Backdrop(val label: String) { GLOW("Glow"), SHAPES("Shapes"), WAVES("Waves"), SPARKS("Sparks"), NONE("None") }
 

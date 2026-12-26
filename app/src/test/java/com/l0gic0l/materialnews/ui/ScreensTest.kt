@@ -59,6 +59,7 @@ import com.l0gic0l.materialnews.data.Follow
 import com.l0gic0l.materialnews.data.Paper
 import com.l0gic0l.materialnews.data.Store
 import com.l0gic0l.materialnews.data.ThemeMode
+import com.l0gic0l.materialnews.data.TopBar
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.News
 import com.l0gic0l.materialnews.reader.Speaker
@@ -287,6 +288,23 @@ class ScreensTest {
         tab("For you").assertIsDisplayed()
         lead().assertIsDisplayed()
         shot("fold_reader")
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedInTheDark() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.DARK)))
+        shot("fold_dark_for_you")
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f, durationMillis = 300) }
+        go("Headlines")
+        compose.onAllNodesWithText("Full coverage", substring = true).onFirst().performTouchInput { swipeUp(startY = 0f, endY = -500f) }
+        shot("fold_dark_reader")
+    }
+
+    @Test fun theFloatingTopBar() {
+        start(used.copy(prefs = still.copy(topBar = TopBar.FLOATING)))
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+        shot("phone_floating_top")
     }
 
     @Test fun opensAnAddressThatWasShared() {

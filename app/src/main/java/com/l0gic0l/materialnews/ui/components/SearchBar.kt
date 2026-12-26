@@ -61,7 +61,7 @@ fun SearchPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/** A floating search field; it takes the keyboard as soon as it opens. [hint] shows while it is empty. */
+/** A bar that is a search field; it takes the keyboard as soon as it opens. [hint] shows while it is empty. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: () -> Unit) {
@@ -69,7 +69,7 @@ fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: 
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     val style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-    FloatingTop({ 1f }) { TopAppBar(
+    PageTop({ 1f }) { TopAppBar(
         title = {
             BasicTextField(
                 value = query,

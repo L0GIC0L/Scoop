@@ -60,8 +60,11 @@ class ScreenMotion {
         /** The size of a screen that leaves. */
         const val SMALL = 0.9f
 
-        /** It stays solid at first, or two pages of text would lie over each other while the finger holds it. */
-        val fade: FiniteAnimationSpec<Float> = tween(250, 150)
+        /** It stays solid until late, or two pages of text would lie over each other while the finger holds it. */
+        val fade: FiniteAnimationSpec<Float> = tween(150, 250)
+
+        /** How far the finger takes a story along. The rest, in which it fades, comes when the finger lets go. */
+        const val HELD = 0.6f
         val ROUND = 28.dp
     }
 }

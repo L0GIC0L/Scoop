@@ -40,7 +40,7 @@ enum class LookPreset(val label: String, private val change: UiPrefs.() -> UiPre
 fun UiPrefs.withLookOf(other: UiPrefs) = copy(
     theme = other.theme, dynamicColor = other.dynamicColor, pureBlack = other.pureBlack, accent = other.accent, customHue = other.customHue,
     palette = other.palette, contrast = other.contrast, corners = other.corners, iconShape = other.iconShape, headlines = other.headlines,
-    cardColors = other.cardColors, backdrop = other.backdrop, motion = other.motion, arrival = other.arrival,
+    cardColors = other.cardColors, backdrop = other.backdrop, topBar = other.topBar, motion = other.motion, arrival = other.arrival,
 )
 
 /** A look put together by chance. Contrast stays as it was, for anyone who needs it. */

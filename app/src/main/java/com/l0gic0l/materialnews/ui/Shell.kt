@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.NavigationRail
@@ -76,13 +79,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -125,6 +134,10 @@ import com.l0gic0l.materialnews.ui.adaptive.splitAt
 import com.l0gic0l.materialnews.ui.components.LocalBarBelow
 import com.l0gic0l.materialnews.ui.components.floatingColor
 import com.l0gic0l.materialnews.ui.components.floatingShape
+import com.l0gic0l.materialnews.ui.effects.LocalSharedBackdrop
+import com.l0gic0l.materialnews.ui.effects.PageBackdrop
+import com.l0gic0l.materialnews.ui.effects.SharedBackdrop
+import com.l0gic0l.materialnews.ui.effects.rememberParticleState
 import com.l0gic0l.materialnews.ui.feed.CoverageScreen
 import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.FollowingScreen
@@ -153,6 +166,7 @@ import com.l0gic0l.materialnews.ui.story.StoryMenu
 import com.l0gic0l.materialnews.ui.theme.LocalCorners
 import com.l0gic0l.materialnews.ui.theme.LocalDark
 import com.l0gic0l.materialnews.ui.theme.NewsTheme
+import com.l0gic0l.materialnews.ui.theme.corner
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -178,7 +192,7 @@ fun Shell(app: Model, opening: MutableState<Opening?>, fold: Fold = rememberFold
     val reading by app.reading.collectAsStateWithLifecycle()
     SideEffect { AnimationSpeed.user = prefs.motionSpeed.factor }
     val now by produceState(app.clock()) { while (true) { delay(30_000); value = app.clock() } }
-    val marks = remember(state.history, state.saved, reading) { Marks(state.history.map { it.story.url }.toSet(), state.saved.map { it.url }.toSet(), reading?.url) }
+    val marks = remember(state.history, state.saved, reading) { Marks(state.history.map { it.story.url }.toSet(), state.saved.map { it.url }.toSet()) }
     NewsTheme(prefs) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             // Beside another app there can be less room than on any phone. Then everything is drawn smaller, so that all of it fits.
@@ -249,19 +263,30 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     val paper = reading != null && !pair && when (prefs.paper) { Paper.THEME -> dark; Paper.WHITE, Paper.SEPIA -> false; Paper.GRAY, Paper.BLACK -> true }
     Window(prefs, white = if (reading != null && !pair) paper else dark, awake = prefs.keepScreenOn && reading != null)
 
-    CompositionLocalProvider(LocalStories provides stories) {
+    // Only beside its story a card is marked as the open one. Below a story it would change its color on the way back.
+    val marks = LocalMarks.current.let { m -> remember(m, reading, pair) { Marks(m.read, m.saved, reading?.url?.takeIf { pair }) } }
+    val backdrop = rememberGraphicsLayer()
+    var start by remember { mutableStateOf(Offset.Zero) }
+    val above = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val top = with(LocalDensity.current) { above.toPx() }
+    val shared = remember(wide, top) { if (wide) SharedBackdrop(backdrop) { Offset(start.x, top) } else null }
+    // One background for the rail and what is beside it. The pages show their part of it, as they have to be solid while they move.
+    if (wide) PageBackdrop(prefs.backdrop, rememberParticleState(), Modifier.fillMaxSize().drawWithContent { backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop) })
+    // Text that lies on no card would be black in the dark too.
+    CompositionLocalProvider(LocalStories provides stories, LocalMarks provides marks, LocalSharedBackdrop provides shared, LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Around(rail = {
-            if (wide) NavigationRail {
+            if (wide) NavigationRail(containerColor = Color.Transparent) {
                 Spacer(Modifier.weight(1f))
                 for (s in Spot.entries) NavigationRailItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, label = { Text(s.label) })
                 Spacer(Modifier.weight(1f))
             }
         }) {
             val taken = if (wide) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
-            Box(Modifier.fillMaxSize().then(taken)) {
+            Box(Modifier.fillMaxSize().then(taken).onPlaced { start = it.positionInParent() }) {
                 Halves(reading != null, app::close, motion, pages = { m, visible ->
                     CompositionLocalProvider(LocalBarBelow provides if (wide) 0.dp else BAR) {
-                        Box(m) {
+                        // What scrolls away ends at a rounded edge below the status bar, like the story beside it.
+                        Box(if (wide) m.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).clip(corner(28.dp).copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))) else m) {
                             Pages(nav, motion) {
                                 screen("home", motion) { ForYouScreen(app, go) }
                                 screen("headlines", motion) { HeadlinesScreen(app, go) }
@@ -283,8 +308,10 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                         }
                     }
                 }, reader = { m ->
-                    Box(m.background(MaterialTheme.colorScheme.background)) {
-                        val story = reading ?: last.takeIf { !pair }
+                    val story = reading ?: last.takeIf { !pair }
+                    // Beside the list a story is a sheet of its own that lies on the background.
+                    val sheet = if (pair) m.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(end = 12.dp, bottom = 12.dp).clip(corner(28.dp)) else m
+                    Box(if (pair && story == null) sheet else sheet.background(MaterialTheme.colorScheme.background)) {
                         if (story != null) key(story.url) { ReaderPane(app, story, app::close) }
                         else Empty("Pick a story", "It opens here.", Icons.Rounded.AutoStories)
                     }
@@ -409,7 +436,7 @@ private fun Halves(open: Boolean, onClose: () -> Unit, motion: ScreenMotion, pag
             if (pair) BackHandler(onBack = onClose)
             else PredictiveBackHandler { progress ->
                 try {
-                    progress.collect { seek.seekTo(it.progress, false) }
+                    progress.collect { seek.seekTo(it.progress * ScreenMotion.HELD, false) }
                     onClose()
                 } catch (e: CancellationException) {
                     scope.launch { seek.animateTo(true) }

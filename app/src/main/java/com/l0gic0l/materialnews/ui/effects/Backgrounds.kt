@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.graphics.shapes.Morph
 import com.l0gic0l.materialnews.data.Backdrop
@@ -43,6 +45,12 @@ fun PageBackdrop(kind: Backdrop, particles: ParticleState, modifier: Modifier = 
         Backdrop.GLOW -> GlowBackdrop(listOf(scheme.primary, scheme.primary.tuned(48f), scheme.primary.tuned(-48f)), moving, modifier)
     }
 }
+
+/** The background of the whole window, for pages that have only a part of it to show. [at] is where such a page begins. */
+class SharedBackdrop(val layer: GraphicsLayer, val at: () -> Offset)
+
+/** Set where a page has something beside it: with a background each, they would end at a seam. */
+val LocalSharedBackdrop = compositionLocalOf<SharedBackdrop?> { null }
 
 /** Where a drifting shape sits and how it moves, as fractions of the screen. */
 private class Drifter(val x: Float, val y: Float, val size: Float, val turn: Float, val colour: Int, val morph: Morph, val phase: Float)
