@@ -237,11 +237,11 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
         if (prefs.openIn == OpenIn.BROWSER) { app.news.open(story); runCatching { browser.openUri(story.url) }.onFailure { app.say("No app can open this") } } else app.read(story)
     }
     fun show(to: String) { if (!pair) app.close(); nav.navigate(to) { launchSingleTop = true } }
-    fun open(s: Spot) {
+    fun open(s: Spot, afresh: Boolean = false) {
         val again = s == spot
         if (!pair) app.close()
         spot = s
-        nav.toTab(s.route, again)
+        nav.toTab(s.route, again, afresh)
     }
     val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }) }
     val cover = { c: Cluster -> app.cover(c); show("coverage") }
@@ -254,7 +254,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
             val known = app.news.edition.value.all.asSequence().flatMap { it.stories }.plus(app.news.state.value.saved).firstOrNull { it.url == url }
             read(known ?: Story(url, "", Links.host(url), at = app.clock()))
         }
-        when (o.screen) { "search" -> show("search"); null -> {}; else -> Spot.entries.firstOrNull { it.route == o.screen }?.let(::open) }
+        when (o.screen) { "search" -> show("search"); null -> {}; else -> Spot.entries.firstOrNull { it.route == o.screen }?.let { open(it, afresh = true) } }
     }
     LaunchedEffect(Unit) { for (m in app.messages.produceIn(this)) launch { if (messages.tell(m.text, m.action)) m.then() } }
     val owner = LocalLifecycleOwner.current
@@ -342,13 +342,13 @@ private fun picturesAllowed(choice: Pictures): Boolean {
 
 private val NavBackStackEntry.resumed get() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
-/** Opens a tab as it was left, or, touched [again], at its first page. */
-private fun NavController.toTab(route: String, again: Boolean) {
+/** Opens a tab as it was left, or at its first page when it is touched [again] or opened [afresh] from outside the app. */
+private fun NavController.toTab(route: String, again: Boolean, afresh: Boolean) {
     if (again && popBackStack(route, false)) return
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = !afresh
     }
 }
 

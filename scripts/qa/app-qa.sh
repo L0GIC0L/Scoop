@@ -54,7 +54,7 @@ open_at saved; shot 08-saved
 # ---- The other pages ---------------------------------------------------------------------------------------
 tap "Headlines"; sleep 2; shot 09-headlines
 tap "World"; sleep 2; shot 10-world
-open_at search
+open_at search; keyboard
 for c in c l i m a t e; do adb shell input text $c; sleep 0.4; done; sleep 6
 expect "Follow climate" && tap "Follow climate"
 shot 11-search

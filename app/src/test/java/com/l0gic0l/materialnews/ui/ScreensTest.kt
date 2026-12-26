@@ -366,6 +366,17 @@ class ScreensTest {
         assertTrue("the page takes it back", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right == whole)
     }
 
+    /** Opened from outside for one of its places, the app shows that place, not what was last open over it. */
+    @Test fun openedForAPlaceShowsThatPlace() {
+        start()
+        for (screen in listOf("search", "following", "home")) {
+            compose.runOnUiThread { opening.value = Opening(screen = screen) }
+            compose.waitForIdle()
+        }
+        tab("For you").assertIsSelected()
+        lead().assertExists()
+    }
+
     /** Beside each other, what was opened last goes first. */
     @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedBackTakesWhatWasOpenedLast() {
         start()

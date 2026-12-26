@@ -4,7 +4,14 @@ mkdir -p "$OUT"
 FAILS=0
 
 log() { echo "[qa] $*" | tee -a "$OUT/steps.txt"; }
-fail() { log "FAIL: $*"; FAILS=$((FAILS + 1)); }
+fail() { log "FAIL: $*"; FAILS=$((FAILS + 1)); [ "$FAILS" = 1 ] && what_happened; return 0; }
+# The first failure often causes the ones after it. Tells what is in front, and whether the app ended before that, and why.
+what_happened() {
+  adb shell dumpsys window | grep -m 2 -E "mCurrentFocus|mFocusedApp"
+  adb logcat -b events -d | grep -E "$PKG" | grep -E "am_kill|am_proc_died|am_proc_start|am_crash|am_anr|wm_finish_activity|wm_task_to_back|killinfo" | tail -n 12 | cut -c1-240
+  adb shell dumpsys activity exit-info "$PKG" 2>/dev/null | grep -E "timestamp|reason=" | head -n 8
+  adb shell cat /proc/meminfo | grep -E "MemAvailable|SwapFree"
+}
 # Nothing after this could succeed, and every step would wait its full time for it.
 alive() { adb get-state >/dev/null 2>&1 || { log "FAIL: the emulator is gone"; exit 1; }; }
 # A failed dump (common while something moves) still exits 0 and leaves the last file behind, so both
@@ -128,6 +135,9 @@ scroll_to() {
 
 # Android before 9 gives the first text field the focus when a page is touched for the first time after adb had the keys.
 no_keyboard() { if adb shell dumpsys input_method | grep -q "mInputShown=true"; then log "the keyboard goes away"; back; fi; }
+
+# Waits for the keyboard, as what is typed before that is lost.
+keyboard() { for _ in $(seq 1 20); do adb shell dumpsys input_method | grep -q "mInputShown=true" && return; sleep 0.5; done; log "no keyboard came"; }
 
 app_log() {
   PID=$(adb shell pidof -s "$PKG" | tr -d '\r')
