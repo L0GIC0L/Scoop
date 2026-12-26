@@ -14,11 +14,13 @@ object ArticleReader {
     private const val LEAST = 60
 
     /** What stands between the paragraphs and does not belong to them. */
-    private const val JUNK = "script,style,noscript,form,button,input,iframe,object,embed,svg,nav,aside,[aria-hidden=true],[class*=newsletter],[class*=related-],[class*=promo],[class*=social-share],[id*=google_ads],[class*=ad-slot],[class*=advert],[class*=hide-caption],[class*=toggle-caption]"
+    private const val JUNK = "script,style,noscript,form,button,input,iframe,object,embed,svg,nav,aside,[aria-hidden=true],[class*=newsletter],[class*=related-],[class*=promo],[class*=social-share],[id*=google_ads],[class*=ad-slot],[class*=advert]"
     private val NOISE = Regex("^(advertisement|advert|ad|sponsored|read more|read more:.*|related:.*|sign up( for| to).*|subscribe.*newsletter.*|share this.*|follow us.*|click here.*|skip (past|ad|advertisement).*|continue reading.*|story continues below.*|getty images|image source.*|copyright .*)$", RegexOption.IGNORE_CASE)
 
     fun read(html: String, url: String): Article? {
         val doc = Jsoup.parse(html, url)
+        // Buttons that are none. Finding the text takes away the classes that tell them.
+        doc.select("[class*=hide-caption],[class*=toggle-caption]").remove()
         // Pictures that are only fetched when they come into sight have their address elsewhere.
         for (img in doc.select("img")) {
             val real = listOf("data-src", "data-original", "data-lazy-src", "data-url").firstNotNullOfOrNull { img.attr(it).takeIf(String::isNotBlank) }
