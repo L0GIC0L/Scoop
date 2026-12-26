@@ -61,5 +61,14 @@ class ArticleReaderTest {
         assertTrue("$text", text.none { it.startsWith("Volcano wakes") || "hide caption" in it || "min read" in it })
     }
 
+    /** As on NPR's pages: a lot before the headline, which stands inside the story, and the photographer named twice. */
+    @Test fun saysTheHeadlineOnceWhateverStandsBeforeIt() {
+        val before = listOf("Listen", "Transcript", "Download", "Embed", "Politics").joinToString("") { "<div>$it</div>" }
+        val page = Fixtures.PAGE.replace("<h1>Volcano wakes near Grindavik</h1>", "$before<h2>Volcano wakes near Grindavik</h2><p>Lava seen from the harbor road, late on Friday evening, after the ground had shaken. <b>Ada Writer/EX</b></p><p>Ada Writer/EX</p>")
+        val text = ArticleReader.read(page, "https://news.example.com/x")!!.blocks.map { it.text }
+        assertTrue("$text", text.none { it.startsWith("Volcano wakes") })
+        assertEquals("$text", 1, text.count { it.endsWith("Ada Writer/EX") })
+    }
+
     @Test fun shortHeadlinesLoseTheNameOfTheSiteToo() = assertEquals("Newspaper", ArticleReader.read(Fixtures.PAGE.replace("<h1>Volcano wakes near Grindavik</h1>", "<h1>Newspaper</h1>").replace("Volcano wakes near Grindavik - Example News", "Newspaper - Wikipedia"), "https://a.com/x")!!.title)
 }

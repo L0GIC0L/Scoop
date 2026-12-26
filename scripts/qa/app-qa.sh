@@ -33,7 +33,7 @@ for n in 1 2 3; do
   # The page is where it was left. Slowly, and over the list where a story lies beside it: a busy emulator
   # takes a quick swipe for a tap, and that opens a story.
   for _ in 1 2 3; do adb shell input swipe $((W * 3 / 10)) $((H * 4 / 10)) $((W * 3 / 10)) $((H * 6 / 10)) 800; done; sleep 2
-  dump && find_node "min read" --contains >/dev/null && [ "$W" -lt "$H" ] && back
+  dump && find_node "Close" >/dev/null && { log "a swipe opened a story, so it is closed"; back; }
   tap "$n" || continue
   for _ in $(seq 1 15); do sleep 1; dump && find_node "min read" --contains >/dev/null && read=1 && break; done
   [ $read = 1 ] && break

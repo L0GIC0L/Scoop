@@ -43,7 +43,7 @@ object ArticleReader {
         // The title of a page often ends with the name of the site; its first heading does not.
         val named = (found.title ?: doc.title()).trim()
         val title = headings.firstOrNull { it.length > 3 && named.startsWith(it, true) && (it.length > 10 || named.drop(it.length).trimStart().firstOrNull()?.isLetterOrDigit() != true) } ?: named
-        val (clean, caption) = captioned(tidy(blocks, title).let { if (rest != null) opened(it) else it })
+        val (clean, caption) = captioned(tidy(blocks, title, headings).let { if (rest != null) opened(it) else it })
         if (clean.sumOf { b -> b.text.split(' ').size } < LEAST) return null
         val pictured = clean.take(4).any { it.kind == BlockKind.IMAGE }
         val all = if (!pictured && lead != null && clean.none { it.image?.let(::name) == name(lead) }) listOf(Block(BlockKind.IMAGE, caption, image = lead)) + clean else clean
@@ -121,15 +121,20 @@ object ArticleReader {
         .sortedBy { it.getOrNull(1)?.dropLast(1)?.toFloatOrNull() ?: 0f }.let { all -> all.firstOrNull { (it.getOrNull(1)?.dropLast(1)?.toFloatOrNull() ?: 0f) >= 800 } ?: all.lastOrNull() }?.get(0)
 
     /** Without repeated pictures and paragraphs, the headline as the first line, and lines about nothing. */
-    private fun tidy(blocks: List<Block>, title: String): List<Block> {
+    private fun tidy(blocks: List<Block>, title: String, headings: List<String>): List<Block> {
         val seen = HashSet<String>()
+        // A long one is the headline wherever it stands, for a page can have a lot before it. A short one can be another heading.
+        val names = (headings + title).map(::letters)
+        fun isHeadline(i: Int, b: Block) = b.kind == BlockKind.HEADING && letters(b.text).let { t -> (t.length > 20 || i < 4 && b.text.length > 3) && names.any { it.startsWith(t) } }
         val kept = blocks.filterIndexed { i, b ->
             when (b.kind) {
                 BlockKind.IMAGE -> seen.add(name(b.image!!))
                 BlockKind.RULE -> true
-                else -> !NOISE.matches(b.text) && !(i < 4 && b.kind == BlockKind.HEADING && b.text.length > 3 && letters(title).startsWith(letters(b.text))) && (b.text.length < 40 || seen.add(b.text))
+                else -> !NOISE.matches(b.text) && !isHeadline(i, b) && (b.text.length < 40 || seen.add(b.text))
             }
         }
+        // The name of a photographer that stands at the end of a caption and once more below it.
+        .let { all -> all.filterIndexed { i, b -> i == 0 || b.kind != BlockKind.TEXT || b.text.length !in 4..60 || !all[i - 1].text.endsWith(b.text) } }
         // A rule or a heading with nothing after it has lost what it was for.
         return kept.dropLastWhile { it.kind == BlockKind.RULE || it.kind == BlockKind.HEADING }.dropWhile { it.kind == BlockKind.RULE }
     }
