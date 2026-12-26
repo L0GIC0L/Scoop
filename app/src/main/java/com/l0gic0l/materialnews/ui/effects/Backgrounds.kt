@@ -50,11 +50,11 @@ fun PageBackdrop(kind: Backdrop, particles: ParticleState, modifier: Modifier = 
     }
 }
 
-/** One background for all the sheets of a window, each of which shows its own part. [at] is where the first sheet begins. */
+/** The background of the whole window, for pages that have only a part of it to show. [at] is where such a page begins. */
 class SharedBackdrop(val layer: GraphicsLayer, val at: () -> Offset)
 
-/** Draws the part of [shared] that lies behind a sheet that begins at [at]. */
-fun Modifier.showing(shared: SharedBackdrop, at: () -> Offset = shared.at) = clipToBounds().drawBehind { val o = at(); translate(-o.x, -o.y) { drawLayer(shared.layer) } }
+/** Draws the part of [shared] that lies behind a page. */
+fun Modifier.showing(shared: SharedBackdrop) = clipToBounds().drawBehind { val o = shared.at(); translate(-o.x, -o.y) { drawLayer(shared.layer) } }
 
 /** Set where a page has something beside it: with a background each, they would end at a seam. */
 val LocalSharedBackdrop = compositionLocalOf<SharedBackdrop?> { null }

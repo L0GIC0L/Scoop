@@ -104,13 +104,16 @@ fun ForYouScreen(app: Model, go: Ways) {
                 across("search") { SearchPill("Search topics and publishers", go.search, Modifier.fillMaxWidth()) }
                 status.problem?.let { p -> across("problem") { Notice(p) { app.refresh() } } }
                 if (!state.welcomed) across("welcome") { Welcome(app) }
-                if (biggest.size > 1) across("briefing") {
+                // Two lists lie side by side where there is room. One alone has the whole width.
+                val lists = listOf(biggest.size > 1, near.isNotEmpty() && place != null, knowledge.isNotEmpty()).count { it }
+                fun list(key: String, content: @Composable () -> Unit) = if (lists > 1) part(key, content) else across(key, content)
+                if (biggest.size > 1) list("briefing") {
                     Column {
                         SectionTitle("Your briefing", Modifier.padding(bottom = 8.dp))
                         Stack(biggest.withIndex().toList()) { (i, c), shape -> StoryRow(c.lead, shape, c, number = i + 1) }
                     }
                 }
-                if (near.isNotEmpty() && place != null) across("near") {
+                if (near.isNotEmpty() && place != null) list("near") {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle("In ${place.words}", Modifier.weight(1f))
@@ -119,7 +122,7 @@ fun ForYouScreen(app: Model, go: Ways) {
                         Stack(near) { c, shape -> StoryRow(c.lead, shape, c) }
                     }
                 }
-                if (knowledge.isNotEmpty()) across("knowledge") {
+                if (knowledge.isNotEmpty()) list("knowledge") {
                     Column {
                         SectionTitle("Science and technology", Modifier.padding(bottom = 8.dp))
                         Stack(knowledge) { c, shape -> StoryRow(c.lead, shape, c) }

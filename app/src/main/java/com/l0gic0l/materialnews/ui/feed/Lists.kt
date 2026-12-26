@@ -60,6 +60,9 @@ fun CardGrid(modifier: Modifier = Modifier, state: LazyStaggeredGridState = reme
 /** Something as wide as the page. */
 fun LazyStaggeredGridScope.across(key: String, content: @Composable () -> Unit) = item(key, "across", StaggeredGridItemSpan.FullLine) { content() }
 
+/** Part of a page that lies beside another one where there are two columns. */
+fun LazyStaggeredGridScope.part(key: String, content: @Composable () -> Unit) = item(key, "across", StaggeredGridItemSpan.SingleLane) { content() }
+
 fun LazyStaggeredGridScope.cards(clusters: List<Cluster>, firstLarge: Boolean = false) =
     itemsIndexed(clusters, key = { _, c -> c.id }, contentType = { _, c -> c.sources >= 3 }) { i, c -> ClusterCard(c, Modifier.animateItem(), large = firstLarge && i == 0) }
 

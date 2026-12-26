@@ -124,8 +124,10 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
 
     val article = (text as? Text.There)?.article
     val colors = paperColors(prefs.paper)
-    // In a sheet the button for the voice covers the ends of lines, so it steps aside while the text is scrolled on.
-    val wide = LocalRoom.current.wide
+    // The icons of the status bar have one color for the whole window. A panel has only a part of it, so its bar keeps to the theme.
+    val bar = if (page || LocalRoom.current.pair) MaterialTheme.colorScheme.surface else colors.paper
+    // In a panel the button for the voice covers the ends of lines, so it steps aside while the text is scrolled on.
+    val pair = LocalRoom.current.pair
     var onward by remember(story.url, page) { mutableStateOf(false) }
     val watch = remember(story.url, page) {
         object : NestedScrollConnection {
@@ -155,11 +157,11 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
                     val stories = LocalStories.current
                     IconButton({ stories.menu(story, null) }) { Icon(Icons.Rounded.MoreVert, "More about this story") }
                 },
-                windowInsets = appBarInsets, colors = TopAppBarDefaults.topAppBarColors(containerColor = if (page) MaterialTheme.colorScheme.surface else colors.paper, scrolledContainerColor = if (page) MaterialTheme.colorScheme.surface else colors.paper),
+                windowInsets = appBarInsets, colors = TopAppBarDefaults.topAppBarColors(containerColor = bar, scrolledContainerColor = bar),
             )
         },
         floatingActionButton = {
-            if (!page && article != null) AnimatedVisibility(!wide || !onward || speech.at != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+            if (!page && article != null) AnimatedVisibility(!pair || !onward || speech.at != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                 Voice(speech.at != null, speech.paused, onPlay = { app.speaker.resume(article, prefs.voiceSpeed) }, onPause = app.speaker::pause, onStop = app.speaker::stop)
             }
         },

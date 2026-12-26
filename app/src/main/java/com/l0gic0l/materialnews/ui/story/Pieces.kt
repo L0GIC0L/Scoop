@@ -101,11 +101,11 @@ fun SourceMark(name: String, size: Dp = 22.dp) {
 
 /** Who published it and how long ago. */
 @Composable
-fun SourceLine(story: Story, modifier: Modifier = Modifier, mark: Boolean = true) {
+fun SourceLine(story: Story, modifier: Modifier = Modifier, mark: Boolean = true, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (mark) SourceMark(story.source)
-        Text(story.source, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text("· ${ago(story.at, LocalNow.current)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(story.source, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text("· ${ago(story.at, LocalNow.current)}", style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
     }
 }
 

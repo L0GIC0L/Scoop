@@ -31,24 +31,24 @@ data class Fold(val tabletop: Boolean = false, val book: Boolean = false, val hi
 /**
  * How the window is shared out:
  * PHONE – one thing at a time, with the destinations along the bottom;
- * RAIL – one thing at a time, with the destinations at the side and cards in two columns;
- * PAIR – a page beside the radar;
+ * RAIL – the same with the destinations at the side, for a phone held sideways;
+ * PAIR – a page in as many columns as fit, and a story beside it once one is open;
  * BOOK – the same on either side of a vertical fold;
  * TABLETOP – what is looked at above a horizontal fold, what is touched below it.
  */
 enum class Room {
     PHONE, RAIL, PAIR, BOOK, TABLETOP;
 
-    /** Whether the destinations are at the side. Then a page is a sheet of its own on the window, and not all of it. */
-    val wide get() = this == RAIL || this == PAIR || this == BOOK
+    /** Whether a story lies beside the page it was opened on. */
+    val pair get() = this == PAIR || this == BOOK
 }
 
 fun roomFor(width: Dp, height: Dp, fold: Fold): Room = when {
     fold.tabletop -> Room.TABLETOP
     fold.book -> Room.BOOK
-    width >= 840.dp && height >= 480.dp -> Room.PAIR
     // A phone held sideways has no height to give away to a bar along the bottom.
-    width >= 600.dp -> Room.RAIL
+    height < 480.dp && width >= 600.dp -> Room.RAIL
+    width >= 840.dp -> Room.PAIR
     else -> Room.PHONE
 }
 

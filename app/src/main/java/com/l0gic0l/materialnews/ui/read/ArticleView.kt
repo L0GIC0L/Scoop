@@ -135,7 +135,7 @@ fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int
             LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxSize(), list, PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 112.dp + barRoom)) {
                 item("title") {
                     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SourceLine(story)
+                        SourceLine(story, color = colors.faint)
                         Text(story.title.ifEmpty { article.title }, style = prefs.letters(27f, 1.24f), fontWeight = FontWeight.Bold, color = colors.ink, modifier = Modifier.semantics { heading() })
                         Text(listOfNotNull(article.byline ?: story.author, "${article.minutes} min read").joinToString("  ·  "), style = MaterialTheme.typography.labelLarge, color = colors.faint)
                     }
@@ -149,8 +149,8 @@ fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int
                 }
             }
         }
-        // A sheet has round corners, so there the line keeps to the width of the text.
-        LinearProgressIndicator({ done }, (if (LocalRoom.current.wide) Modifier.widthIn(max = 760.dp).padding(horizontal = 20.dp) else Modifier).fillMaxWidth().height(3.dp), color = colors.accent, trackColor = Color.Transparent, drawStopIndicator = {})
+        // A panel has round corners, so there the line keeps to the width of the text.
+        LinearProgressIndicator({ done }, (if (LocalRoom.current.pair) Modifier.widthIn(max = 760.dp).padding(horizontal = 20.dp) else Modifier).fillMaxWidth().height(3.dp), color = colors.accent, trackColor = Color.Transparent, drawStopIndicator = {})
     }
 }
 

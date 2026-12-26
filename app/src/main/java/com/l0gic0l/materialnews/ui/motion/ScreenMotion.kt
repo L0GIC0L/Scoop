@@ -65,6 +65,9 @@ class ScreenMotion {
 
         /** How far the finger takes a story along. The rest, in which it fades, comes when the finger lets go. */
         const val HELD = 0.6f
+
+        /** Less for a panel beside the pages, which slides off by its whole width. */
+        const val HELD_BESIDE = 0.2f
         val ROUND = 28.dp
     }
 }

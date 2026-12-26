@@ -1,5 +1,11 @@
 package com.l0gic0l.materialnews.ui
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.graphics.Insets
+import android.view.ViewGroup
 import androidx.compose.ui.test.swipe
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
@@ -112,6 +118,16 @@ class ScreensTest {
         opening.value = first
         compose.setContent { Box(size?.let { Modifier.requiredSize(it) } ?: Modifier, contentAlignment = Alignment.TopStart) { Shell(app, opening, fold) } }
         compose.waitUntil(20_000) { !app.news.status.value.loading && (web.down != null || app.news.edition.value.all.isNotEmpty()) }
+        compose.waitForIdle()
+    }
+
+    /** Tells the app what Android draws at the top and the bottom, which Robolectric leaves out. In pixels. */
+    private fun bars(top: Int, bottom: Int) {
+        compose.runOnUiThread {
+            WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false)
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0)).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom)).build()
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), insets)
+        }
         compose.waitForIdle()
     }
 
@@ -305,30 +321,55 @@ class ScreensTest {
         shot("fold_dark_reader")
     }
 
-    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedTheSheetsMatch() {
+    /** The size of a Pixel Fold with small things, and what Android draws at its edges. */
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedAStoryIsAPanelBesideThePage() {
         start(used.copy(prefs = still.copy(theme = ThemeMode.DARK, backdrop = Backdrop.WAVES)))
+        bars(top = 99, bottom = 54)
+        shot("front_for_you")
+        go("Headlines")
+        shot("front_headlines")
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.5f)) }
+        shot("front_headlines_scrolled")
+        go("For you")
+        val whole = compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right
         lead().performClick()
         untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.waitForIdle()
+        assertTrue("the page makes room", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right < 450.dp)
+        for (t in listOf("For you", "Headlines", "Following", "Saved")) tab(t).assertIsDisplayed()
+        shot("front_story")
         compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
         compose.onNodeWithTag("reader").performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.4f) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Read aloud").assertDoesNotExist()
-        shot("fold_dark_waves_further")
         compose.onNodeWithTag("reader").performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.5f) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.3f)) }
-        shot("fold_dark_waves_reader")
-        compose.onNodeWithContentDescription("Close").performClick()
-        shot("fold_dark_waves")
+        shot("front_story_scrolled")
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.3f), Offset(width * 0.3f, height * 0.9f)) }
+        compose.waitForIdle()
+        assertTrue("the page takes it back", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right == whole)
     }
 
-    @Test @Config(qualifiers = "w673dp-h841dp-xhdpi") fun aRailBesideOneSheet() {
-        start()
-        shot("rail_for_you")
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedOnOtherPaper() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.LIGHT, paper = Paper.GRAY)))
+        bars(top = 99, bottom = 54)
         lead().performClick()
         untilShown("Lava reached the harbor road early on Saturday, after")
-        shot("rail_reader")
+        shot("front_paper")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        shot("front_settings")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xhdpi") fun aPhoneHeldSidewaysHasARail() {
+        start()
+        shot("land_for_you")
+        lead().performClick()
+        untilShown("min read")
+        shot("land_reader")
     }
 
     @Test fun theFloatingTopBar() {
