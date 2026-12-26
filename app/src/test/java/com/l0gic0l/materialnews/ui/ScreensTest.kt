@@ -1,0 +1,211 @@
+package com.l0gic0l.materialnews.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import coil3.ColorImage
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.test.FakeImageLoaderEngine
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialnews.FakeWeb
+import com.l0gic0l.materialnews.Fixtures
+import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.data.AppState
+import com.l0gic0l.materialnews.data.Density
+import com.l0gic0l.materialnews.data.Follow
+import com.l0gic0l.materialnews.data.Paper
+import com.l0gic0l.materialnews.data.Store
+import com.l0gic0l.materialnews.data.ThemeMode
+import com.l0gic0l.materialnews.data.UiPrefs
+import com.l0gic0l.materialnews.news.News
+import com.l0gic0l.materialnews.reader.Speaker
+import com.l0gic0l.materialnews.ui.adaptive.Fold
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The whole app on made-up news. What it looked like is in src/test/screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+class ScreensTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val folder = TemporaryFolder()
+    private val web = FakeWeb()
+    private lateinit var app: Model
+    private val opening = mutableStateOf<Opening?>(null)
+    private val still = UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false)
+    private val used = AppState(still, follows = listOf(Follow("Iceland volcano"), Follow("Foldable phones")), welcomed = true)
+
+    @OptIn(DelicateCoilApi::class)
+    @Before fun pictures() {
+        val colors = listOf(0xFF7A8FB8, 0xFFB88A6A, 0xFF6F9C86, 0xFF9A7FA8, 0xFFC0A35E, 0xFF5E93A8).map { it.toInt() }
+        val engine = FakeImageLoaderEngine.Builder().default { chain -> coil3.request.SuccessResult(ColorImage(colors[Math.floorMod(chain.request.data.hashCode(), colors.size)], 800, 450), chain.request) }.build()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(ApplicationProvider.getApplicationContext()).components { add(engine) }.build())
+    }
+
+    private fun start(state: AppState = used, size: DpSize? = null, fold: Fold = Fold(), first: Opening? = null) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val main = Dispatchers.Main.immediate
+        val news = News(web, Store(folder.root), scope, main, main) { Fixtures.NOW }
+        news.update { state }
+        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext())) { Fixtures.NOW }
+        opening.value = first
+        compose.setContent { Box(size?.let { Modifier.requiredSize(it) } ?: Modifier, contentAlignment = Alignment.TopStart) { Shell(app, opening, fold) } }
+        compose.waitUntil(20_000) { !app.news.status.value.loading && (web.down != null || app.news.edition.value.all.isNotEmpty()) }
+        compose.waitForIdle()
+    }
+
+    private fun shot(name: String) { compose.waitForIdle(); compose.onRoot().captureRoboImage("src/test/screenshots/$name.png") }
+    private fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    private fun go(name: String) { tab(name).performClick(); compose.waitForIdle() }
+    private fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
+    private fun lead() = compose.onAllNodesWithText("Iceland volcano erupts near Grindavik as thousands leave their homes").onFirst()
+    private fun untilShown(text: String) = compose.waitUntil(20_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun everyTabOpens() {
+        start()
+        tab("For you").assertIsSelected()
+        shot("phone_for_you")
+        go("Headlines")
+        shot("phone_headlines")
+        go("Following")
+        shot("phone_following")
+        go("Saved")
+        shot("phone_saved_empty")
+        tab("Saved").assertIsSelected()
+    }
+
+    @Test fun theFirstStartAsksWhatOneLikes() {
+        start(AppState(still))
+        compose.onNodeWithText("What do you like to read?").assertIsDisplayed()
+        shot("phone_welcome")
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("What do you like to read?").assertDoesNotExist()
+    }
+
+    @Test fun aStoryOpensWithoutItsPageAndClosesAgain() {
+        start()
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        shot("phone_reader")
+        assertEquals(listOf(app.reading.value!!.url), app.news.state.value.history.map { it.story.url })
+        back()
+        assertEquals(null, app.reading.value)
+        lead().assertIsDisplayed()
+    }
+
+    @Test fun aStoryThatCannotBeReadSaysSo() {
+        web.pages = { throw IOException("down") }
+        start()
+        lead().performClick()
+        compose.waitForIdle()
+        shot("phone_reader_failed")
+    }
+
+    @Test fun nothingWithoutAConnectionButTheWordsForIt() {
+        web.down = java.net.UnknownHostException()
+        start()
+        shot("phone_offline")
+        assertTrue(compose.onAllNodesWithText("No connection", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun theMenuOfAStory() {
+        start()
+        lead().performTouchInput { longClick() }
+        compose.waitForIdle()
+        shot("phone_menu")
+    }
+
+    @Test fun searching() {
+        start()
+        compose.onNodeWithText("Search topics and publishers").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("volcano")
+        untilShown("Iceland")
+        shot("phone_search")
+    }
+
+    @Test fun settingsAndTheirPages() {
+        start()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        shot("phone_settings")
+        for (page in listOf("Look", "Motion", "News and publishers", "Reading", "Ads and trackers", "Updates and notifications", "Backup and reset", "About")) {
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.waitForIdle()
+            shot("phone_settings_${page.substringBefore(' ').lowercase()}")
+            back()
+        }
+    }
+
+    @Test fun dark() { start(used.copy(prefs = still.copy(theme = ThemeMode.DARK))); shot("phone_dark"); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_dark_reader") }
+    @Test fun compact() { start(used.copy(prefs = still.copy(density = Density.COMPACT))); shot("phone_compact") }
+    @Test fun sepia() { start(used.copy(prefs = still.copy(paper = Paper.SEPIA))); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_sepia") }
+
+    @Test fun fullCoverage() {
+        start()
+        go("Headlines")
+        compose.onAllNodesWithText("Full coverage", substring = true).onFirst().performClick()
+        compose.waitForIdle()
+        shot("phone_coverage")
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedTheStoryLiesBesideTheList() {
+        start()
+        shot("fold_for_you")
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        tab("For you").assertIsDisplayed()
+        lead().assertIsDisplayed()
+        shot("fold_reader")
+    }
+
+    @Test fun opensAnAddressThatWasShared() {
+        start(first = Opening(story = "https://news.example.com/volcano"))
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        untilShown("Volcano wakes near Grindavik")
+    }
+}

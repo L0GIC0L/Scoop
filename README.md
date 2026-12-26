@@ -1,0 +1,66 @@
+# Material News
+
+A news app for Android in the manner of Google News, in Material You, written in Kotlin with Jetpack Compose and
+Material 3 Expressive. The stories come straight from the publishers' own feeds and open without ads. No accounts, no
+tracking, no keys, no server.
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="32%" alt="For you: a numbered briefing of the biggest stories, then picks">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="32%" alt="Headlines by section, with other publishers' stories under the first and a button for full coverage">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="32%" alt="A story in the reader, as text without ads">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/1.jpg" width="72%" alt="An unfolded phone with the list on the left and the story on the right">
+</p>
+
+The pictures are from the screen tests, so the headlines in them are made up.
+
+## News
+
+- **For you**: the five biggest stories, news from your town, and picks that follow what you open, like and dislike.
+- **Headlines**: top stories, U.S., world, business, technology, science, health, sports and entertainment.
+- **Full coverage**: stories about the same thing are put together, and one touch shows all publishers' versions.
+- **Following**: topics, places and publishers of your choice. **Saved**: read later without a connection, and a history.
+- About forty publishers to switch on or off, any RSS or Atom feed besides, and OPML files from other readers.
+- Search across the web's news.
+
+## Without ads
+
+- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud.
+- **Web** shows the page itself. What [EasyList and EasyPrivacy](https://easylist.to/) name is stopped before it is fetched, the gaps are closed, and cookie notices are hidden without agreeing to them. The shield counts what was stopped and lets a site's ads back in.
+- The lists come with the app and renew themselves every few days.
+- Share a link from any other app to Material News to read it the same way.
+
+Pages for subscribers stay closed: the app blocks ads, it does not open paywalls.
+
+## In the background
+
+Updates every 30 minutes to 6 hours, stories kept for reading offline, a widget with the headlines, and three kinds of
+notifications: a daily briefing, big news, and what you follow. Each is off until you switch it on, and quiet hours are kept.
+
+## Privacy
+
+The app asks the publishers for their feeds, pages and pictures, Bing News (or Google News, if that has nothing) for what
+you search or follow, and easylist.to for the filter lists. Nobody else. What it learns about your taste stays on the phone.
+
+## Building
+
+JDK 21 and the Android SDK (platform 37.1) are all it takes.
+
+```
+./gradlew testDebugUnitTest lintDebug
+./gradlew assembleRelease -PdebugSigned
+```
+
+The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without `-PdebugSigned`
+it is left unsigned. `scripts/feeds.py` asks every feed of the catalog whether it still answers, and `scripts/filters.py`
+renews the lists that come with the app.
+
+To release, raise `versionCode` and `versionName` in `app/build.gradle.kts` and write what is new to
+`fastlane/metadata/android/en-US/changelogs/(versionCode).txt`. Once that is in `main`, the workflow Release tests, builds,
+signs and publishes it. It needs the signing key in Base64 as the secret `RELEASE_KEY`; without it, nothing is published.
+
+## License
+
+[GNU General Public License 3](LICENSE). The look, the motion and the settings come from
+[Material Radar](https://github.com/L0GIC0L/material-radar). EasyList and EasyPrivacy are © their authors, under GPL 3 or CC BY-SA 3.0.

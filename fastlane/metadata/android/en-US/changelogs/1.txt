@@ -1,0 +1,7 @@
+The first version:
+- For you, Headlines, Following and Saved, with full coverage of a story by all publishers
+- A reader that shows the text without ads, and reads it aloud
+- Web pages with ads, trackers and cookie notices blocked
+- Topics, places and feeds of your own; search
+- Daily briefing, notifications and a widget
+- Phones, foldables and tablets

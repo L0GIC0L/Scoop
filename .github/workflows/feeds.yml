@@ -1,0 +1,18 @@
+name: Feeds
+
+# Publishers move their feeds without a word. This asks each one in the catalog.
+on:
+  pull_request:
+    paths: ["**/Catalog.kt", "scripts/feeds.py", ".github/workflows/feeds.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feeds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/feeds.py

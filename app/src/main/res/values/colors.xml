@@ -1,0 +1,5 @@
+<resources>
+    <!-- What the window shows until the app has drawn itself. -->
+    <color name="window">#FFF6F7FF</color>
+    <color name="brand">#FF3A5BA9</color>
+</resources>
