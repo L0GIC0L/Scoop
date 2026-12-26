@@ -36,7 +36,12 @@ data class Fold(val tabletop: Boolean = false, val book: Boolean = false, val hi
  * BOOK – the same on either side of a vertical fold;
  * TABLETOP – what is looked at above a horizontal fold, what is touched below it.
  */
-enum class Room { PHONE, RAIL, PAIR, BOOK, TABLETOP }
+enum class Room {
+    PHONE, RAIL, PAIR, BOOK, TABLETOP;
+
+    /** Whether the destinations are at the side. Then a page is a sheet of its own on the window, and not all of it. */
+    val wide get() = this == RAIL || this == PAIR || this == BOOK
+}
 
 fun roomFor(width: Dp, height: Dp, fold: Fold): Room = when {
     fold.tabletop -> Room.TABLETOP

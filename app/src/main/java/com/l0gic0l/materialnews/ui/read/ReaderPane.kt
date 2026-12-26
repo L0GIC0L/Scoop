@@ -4,6 +4,10 @@ package com.l0gic0l.materialnews.ui.read
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +54,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +69,7 @@ import com.l0gic0l.materialnews.news.Story
 import com.l0gic0l.materialnews.news.attempt
 import com.l0gic0l.materialnews.reader.Article
 import com.l0gic0l.materialnews.ui.Model
+import com.l0gic0l.materialnews.ui.adaptive.LocalRoom
 import com.l0gic0l.materialnews.ui.components.appBarInsets
 import com.l0gic0l.materialnews.ui.expressive.PillSwitch
 import com.l0gic0l.materialnews.ui.feed.Empty
@@ -115,8 +124,19 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
 
     val article = (text as? Text.There)?.article
     val colors = paperColors(prefs.paper)
+    // In a sheet the button for the voice covers the ends of lines, so it steps aside while the text is scrolled on.
+    val wide = LocalRoom.current.wide
+    var onward by remember(story.url, page) { mutableStateOf(false) }
+    val watch = remember(story.url, page) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y != 0f) onward = consumed.y < 0
+                return Offset.Zero
+            }
+        }
+    }
     Scaffold(
-        Modifier.testTag("reader"), contentWindowInsets = WindowInsets.safeDrawing,
+        Modifier.testTag("reader").nestedScroll(watch), contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = if (page) MaterialTheme.colorScheme.background else colors.paper,
         topBar = {
             TopAppBar(
@@ -139,7 +159,9 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
             )
         },
         floatingActionButton = {
-            if (!page && article != null) Voice(speech.at != null, speech.paused, onPlay = { app.speaker.resume(article, prefs.voiceSpeed) }, onPause = app.speaker::pause, onStop = app.speaker::stop)
+            if (!page && article != null) AnimatedVisibility(!wide || !onward || speech.at != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                Voice(speech.at != null, speech.paused, onPlay = { app.speaker.resume(article, prefs.voiceSpeed) }, onPause = app.speaker::pause, onStop = app.speaker::stop)
+            }
         },
     ) { padding ->
         val side = androidx.compose.ui.platform.LocalLayoutDirection.current

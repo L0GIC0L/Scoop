@@ -24,6 +24,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -38,7 +39,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -84,7 +84,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -92,6 +91,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -138,6 +138,7 @@ import com.l0gic0l.materialnews.ui.effects.LocalSharedBackdrop
 import com.l0gic0l.materialnews.ui.effects.PageBackdrop
 import com.l0gic0l.materialnews.ui.effects.SharedBackdrop
 import com.l0gic0l.materialnews.ui.effects.rememberParticleState
+import com.l0gic0l.materialnews.ui.effects.showing
 import com.l0gic0l.materialnews.ui.feed.CoverageScreen
 import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.FollowingScreen
@@ -194,7 +195,10 @@ fun Shell(app: Model, opening: MutableState<Opening?>, fold: Fold = rememberFold
     val now by produceState(app.clock()) { while (true) { delay(30_000); value = app.clock() } }
     val marks = remember(state.history, state.saved, reading) { Marks(state.history.map { it.story.url }.toSet(), state.saved.map { it.url }.toSet()) }
     NewsTheme(prefs) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val scheme = MaterialTheme.colorScheme
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Sheets lie on something a little different from themselves, so that their edges are to be seen.
+            Box(Modifier.matchParentSize().background(if (roomFor(maxWidth, maxHeight, fold).wide) scheme.surfaceContainer else scheme.background))
             // Beside another app there can be less room than on any phone. Then everything is drawn smaller, so that all of it fits.
             val density = LocalDensity.current
             val smaller = if (maxWidth < NARROWEST) Density(density.density * (maxWidth / NARROWEST), density.fontScale) else density
@@ -210,6 +214,9 @@ fun Shell(app: Model, opening: MutableState<Opening?>, fold: Fold = rememberFold
 /** The floating bar with the room around it. */
 private val BAR = 80.dp
 private val NARROWEST = 320.dp
+
+/** Between sheets, and between them and the edge of the window. */
+private val GAP = 12.dp
 
 /** What the menu of a story is open for. */
 private class Asked(val story: Story, val cluster: Cluster?)
@@ -258,24 +265,27 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(app, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { app.news.refresh(); delay(15 * 60_000L) } } }
 
-    val wide = room == Room.RAIL || pair
+    val wide = room.wide
     val dark = LocalDark.current
-    val paper = reading != null && !pair && when (prefs.paper) { Paper.THEME -> dark; Paper.WHITE, Paper.SEPIA -> false; Paper.GRAY, Paper.BLACK -> true }
-    Window(prefs, white = if (reading != null && !pair) paper else dark, awake = prefs.keepScreenOn && reading != null)
+    val paper = reading != null && !wide && when (prefs.paper) { Paper.THEME -> dark; Paper.WHITE, Paper.SEPIA -> false; Paper.GRAY, Paper.BLACK -> true }
+    Window(prefs, white = if (reading != null && !wide) paper else dark, awake = prefs.keepScreenOn && reading != null)
 
     // Only beside its story a card is marked as the open one. Below a story it would change its color on the way back.
     val marks = LocalMarks.current.let { m -> remember(m, reading, pair) { Marks(m.read, m.saved, reading?.url?.takeIf { pair }) } }
     val backdrop = rememberGraphicsLayer()
     var start by remember { mutableStateOf(Offset.Zero) }
-    val above = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val above = maxOf(WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), GAP)
     val top = with(LocalDensity.current) { above.toPx() }
+    // Both sheets begin below the status bar and end at the same height.
+    val sheets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = GAP)).only(WindowInsetsSides.Top + WindowInsetsSides.End))
+    val end = PaddingValues(bottom = GAP)
     val shared = remember(wide, top) { if (wide) SharedBackdrop(backdrop) { Offset(start.x, top) } else null }
-    // One background for the rail and what is beside it. The pages show their part of it, as they have to be solid while they move.
-    if (wide) PageBackdrop(prefs.backdrop, rememberParticleState(), Modifier.fillMaxSize().drawWithContent { backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop) })
+    // It is only recorded here. The sheets show their parts of it, and the window around them stays plain.
+    if (wide) PageBackdrop(prefs.backdrop, rememberParticleState(), Modifier.fillMaxSize().drawWithContent { backdrop.record { this@drawWithContent.drawContent() } })
     // Text that lies on no card would be black in the dark too.
     CompositionLocalProvider(LocalStories provides stories, LocalMarks provides marks, LocalSharedBackdrop provides shared, LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Around(rail = {
-            if (wide) NavigationRail(containerColor = Color.Transparent) {
+            if (wide) NavigationRail(Modifier.widthIn(min = 92.dp), containerColor = Color.Transparent) {
                 Spacer(Modifier.weight(1f))
                 for (s in Spot.entries) NavigationRailItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, label = { Text(s.label) })
                 Spacer(Modifier.weight(1f))
@@ -285,8 +295,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
             Box(Modifier.fillMaxSize().then(taken).onPlaced { start = it.positionInParent() }) {
                 Halves(reading != null, app::close, motion, pages = { m, visible ->
                     CompositionLocalProvider(LocalBarBelow provides if (wide) 0.dp else BAR) {
-                        // What scrolls away ends at a rounded edge below the status bar, like the story beside it.
-                        Box(if (wide) m.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).clip(corner(28.dp).copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))) else m) {
+                        Box(if (wide) m.then(sheets).padding(end = if (pair) GAP / 2 else GAP).padding(end).consumeWindowInsets(end).clip(corner(28.dp)) else m) {
                             Pages(nav, motion) {
                                 screen("home", motion) { ForYouScreen(app, go) }
                                 screen("headlines", motion) { HeadlinesScreen(app, go) }
@@ -309,9 +318,9 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                     }
                 }, reader = { m ->
                     val story = reading ?: last.takeIf { !pair }
-                    // Beside the list a story is a sheet of its own that lies on the background.
-                    val sheet = if (pair) m.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(end = 12.dp, bottom = 12.dp).clip(corner(28.dp)) else m
-                    Box(if (pair && story == null) sheet else sheet.background(MaterialTheme.colorScheme.background)) {
+                    var at by remember { mutableStateOf(Offset.Zero) }
+                    val sheet = if (wide) m.then(sheets).padding(start = if (pair) GAP / 2 else 0.dp, end = GAP).padding(end).consumeWindowInsets(end).onPlaced { at = it.positionInRoot() }.clip(corner(28.dp)) else m
+                    Box(sheet.background(MaterialTheme.colorScheme.background).then(if (story == null && shared != null) Modifier.showing(shared) { at } else Modifier)) {
                         if (story != null) key(story.url) { ReaderPane(app, story, app::close) }
                         else Empty("Pick a story", "It opens here.", Icons.Rounded.AutoStories)
                     }

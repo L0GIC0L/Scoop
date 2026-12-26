@@ -56,9 +56,9 @@ class ArticleReaderTest {
 
     /** As on NPR's pages: the headline once more above the text, and a button in the caption. */
     @Test fun saysTheHeadlineOnce() {
-        val page = Fixtures.PAGE.replace("<title>Volcano wakes near Grindavik - Example News", "<title>Volcano wakes near Grindavik : EXN").replace("<h1>Volcano wakes near Grindavik</h1>", "<h2>Volcano wakes near\u00a0Grindavik</h2><p>Lava by Ada Writer <b class=\"hide-caption\"><b>hide caption</b></b></p>")
+        val page = Fixtures.PAGE.replace("<title>Volcano wakes near Grindavik - Example News", "<title>Volcano wakes near Grindavik : EXN").replace("<h1>Volcano wakes near Grindavik</h1>", "<h2>Volcano wakes near\u00a0Grindavik</h2><p>Lava by Ada Writer <b class=\"hide-caption\"><b>hide caption</b></b></p><p>Dec 26, 2026 at 11:27 am ET • 2 min read</p>")
         val text = ArticleReader.read(page, "https://news.example.com/x")!!.blocks.map { it.text }
-        assertTrue("$text", text.none { it.startsWith("Volcano wakes") || "hide caption" in it })
+        assertTrue("$text", text.none { it.startsWith("Volcano wakes") || "hide caption" in it || "min read" in it })
     }
 
     @Test fun shortHeadlinesLoseTheNameOfTheSiteToo() = assertEquals("Newspaper", ArticleReader.read(Fixtures.PAGE.replace("<h1>Volcano wakes near Grindavik</h1>", "<h1>Newspaper</h1>").replace("Volcano wakes near Grindavik - Example News", "Newspaper - Wikipedia"), "https://a.com/x")!!.title)

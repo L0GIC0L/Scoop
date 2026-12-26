@@ -37,7 +37,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
@@ -46,8 +45,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +56,7 @@ import com.l0gic0l.materialnews.data.TopBar
 import com.l0gic0l.materialnews.ui.effects.LocalSharedBackdrop
 import com.l0gic0l.materialnews.ui.effects.PageBackdrop
 import com.l0gic0l.materialnews.ui.effects.rememberParticleState
+import com.l0gic0l.materialnews.ui.effects.showing
 import com.l0gic0l.materialnews.ui.theme.LocalCorners
 import com.l0gic0l.materialnews.ui.theme.LocalPrefs
 import com.l0gic0l.materialnews.ui.theme.corner
@@ -145,7 +143,7 @@ internal fun PageScaffold(
     ) { padding ->
         Box {
             val shared = LocalSharedBackdrop.current
-            if (shared != null) Spacer(Modifier.fillMaxSize().clipToBounds().drawBehind { val at = shared.at(); translate(-at.x, -at.y) { drawLayer(shared.layer) } })
+            if (shared != null) Spacer(Modifier.fillMaxSize().showing(shared))
             else PageBackdrop(LocalPrefs.current.backdrop, rememberParticleState(), Modifier.fillMaxSize())
             UnderBars(padding, content)
         }

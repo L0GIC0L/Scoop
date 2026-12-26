@@ -82,6 +82,7 @@ import com.l0gic0l.materialnews.reader.Block
 import com.l0gic0l.materialnews.reader.BlockKind
 import com.l0gic0l.materialnews.reader.Style
 import com.l0gic0l.materialnews.ui.Model
+import com.l0gic0l.materialnews.ui.adaptive.LocalRoom
 import com.l0gic0l.materialnews.ui.components.barRoom
 import com.l0gic0l.materialnews.ui.expressive.Stack
 import com.l0gic0l.materialnews.ui.settings.ChoiceRow
@@ -148,7 +149,8 @@ fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int
                 }
             }
         }
-        LinearProgressIndicator({ done }, Modifier.fillMaxWidth().height(3.dp), color = colors.accent, trackColor = Color.Transparent, drawStopIndicator = {})
+        // A sheet has round corners, so there the line keeps to the width of the text.
+        LinearProgressIndicator({ done }, (if (LocalRoom.current.wide) Modifier.widthIn(max = 760.dp).padding(horizontal = 20.dp) else Modifier).fillMaxWidth().height(3.dp), color = colors.accent, trackColor = Color.Transparent, drawStopIndicator = {})
     }
 }
 

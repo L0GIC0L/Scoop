@@ -69,7 +69,7 @@ private fun headline(style: TextStyle) = style.copy(fontWeight = FontWeight(Loca
 
 /** Read headlines step back. */
 @Composable
-private fun ink(story: Story) = if (story.url in LocalMarks.current.read) LocalContentColor.current.copy(alpha = 0.62f) else LocalContentColor.current
+private fun ink(story: Story) = LocalMarks.current.let { m -> if (story.url in m.read && story.url != m.open) LocalContentColor.current.copy(alpha = 0.62f) else LocalContentColor.current }
 
 @Composable
 private fun Modifier.opens(story: Story, cluster: Cluster?, interaction: MutableInteractionSource = remember { MutableInteractionSource() }): Modifier {

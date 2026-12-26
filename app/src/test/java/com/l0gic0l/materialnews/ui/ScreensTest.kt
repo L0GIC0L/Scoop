@@ -1,19 +1,17 @@
 package com.l0gic0l.materialnews.ui
 
-import com.l0gic0l.materialnews.ui.theme.NewsTheme
-import com.l0gic0l.materialnews.ui.story.StoryPicture
-import com.l0gic0l.materialnews.news.Topic
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.test.swipe
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,22 +22,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -54,6 +54,7 @@ import com.l0gic0l.materialnews.FakeWeb
 import com.l0gic0l.materialnews.Fixtures
 import com.l0gic0l.materialnews.block.Blocker
 import com.l0gic0l.materialnews.data.AppState
+import com.l0gic0l.materialnews.data.Backdrop
 import com.l0gic0l.materialnews.data.Density
 import com.l0gic0l.materialnews.data.Follow
 import com.l0gic0l.materialnews.data.Paper
@@ -62,8 +63,11 @@ import com.l0gic0l.materialnews.data.ThemeMode
 import com.l0gic0l.materialnews.data.TopBar
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.News
+import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.reader.Speaker
 import com.l0gic0l.materialnews.ui.adaptive.Fold
+import com.l0gic0l.materialnews.ui.story.StoryPicture
+import com.l0gic0l.materialnews.ui.theme.NewsTheme
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -299,6 +303,32 @@ class ScreensTest {
         go("Headlines")
         compose.onAllNodesWithText("Full coverage", substring = true).onFirst().performTouchInput { swipeUp(startY = 0f, endY = -500f) }
         shot("fold_dark_reader")
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedTheSheetsMatch() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.DARK, backdrop = Backdrop.WAVES)))
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
+        compose.onNodeWithTag("reader").performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.4f) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Read aloud").assertDoesNotExist()
+        shot("fold_dark_waves_further")
+        compose.onNodeWithTag("reader").performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.5f) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.3f)) }
+        shot("fold_dark_waves_reader")
+        compose.onNodeWithContentDescription("Close").performClick()
+        shot("fold_dark_waves")
+    }
+
+    @Test @Config(qualifiers = "w673dp-h841dp-xhdpi") fun aRailBesideOneSheet() {
+        start()
+        shot("rail_for_you")
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        shot("rail_reader")
     }
 
     @Test fun theFloatingTopBar() {

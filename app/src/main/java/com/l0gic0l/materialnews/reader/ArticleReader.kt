@@ -15,7 +15,7 @@ object ArticleReader {
 
     /** What stands between the paragraphs and does not belong to them. */
     private const val JUNK = "script,style,noscript,form,button,input,iframe,object,embed,svg,nav,aside,[aria-hidden=true],[class*=newsletter],[class*=related-],[class*=promo],[class*=social-share],[id*=google_ads],[class*=ad-slot],[class*=advert]"
-    private val NOISE = Regex("^(advertisement|advert|ad|sponsored|read more|read more:.*|related:.*|sign up( for| to).*|subscribe.*newsletter.*|share this.*|follow us.*|click here.*|skip (past|ad|advertisement).*|continue reading.*|story continues below.*|getty images|image source.*|copyright .*)$", RegexOption.IGNORE_CASE)
+    private val NOISE = Regex("^(advertisement|advert|ad|sponsored|read more|read more:.*|related:.*|sign up( for| to).*|subscribe.*newsletter.*|share this.*|follow us.*|click here.*|skip (past|ad|advertisement).*|continue reading.*|story continues below.*|(.{0,50}[•·|–-]\\s*)?\\d+[ -]min(ute)?s? read|getty images|image source.*|copyright .*)$", RegexOption.IGNORE_CASE)
 
     fun read(html: String, url: String): Article? {
         val doc = Jsoup.parse(html, url)
