@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Only the newest push of a pull request counts.
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   qa:
     name: ${{ matrix.device }}, API ${{ matrix.api }}
@@ -30,6 +35,12 @@ jobs:
         with:
           cache-read-only: false
 
+      # The machines for private repositories are small, and the emulator wants a disk of its own.
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift
+          df -h / | tail -n 1
+
       # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
       - name: Build release APK
         run: ./gradlew assembleRelease -PdebugSigned
@@ -49,8 +60,9 @@ jobs:
           target: ${{ matrix.image }}
           arch: x86_64
           profile: ${{ matrix.device }}
-          cores: 4
-          ram-size: 4096M
+          cores: 2
+          ram-size: 3072M
+          disk-size: 4096M
           emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-back none
           script: bash scripts/qa/app-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.device }}
 
@@ -59,7 +71,25 @@ jobs:
         run: sudo dmesg | grep -iE "out of memory|killed process|segfault|trap" | tail || true
 
       - uses: actions/upload-artifact@v6
+        # The account shares one small store for these. When that is full, the checks themselves still count.
+        continue-on-error: true
         if: always()
         with:
           name: qa-${{ matrix.device }}-${{ matrix.api }}
+          retention-days: 3
           path: qa-output
+
+      # TEMPORARY: while the store is full, the pictures go through the log.
+      - name: Pictures
+        if: always()
+        run: |
+          pip install -q pillow --break-system-packages
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("qa-output/*.png")):
+              try: im = Image.open(f).convert("RGB")
+              except Exception: continue
+              im.thumbnail((900, 900)); b = io.BytesIO(); im.save(b, "JPEG", quality=60)
+              print("PIC", os.path.basename(f), base64.b64encode(b.getvalue()).decode())
+          PY

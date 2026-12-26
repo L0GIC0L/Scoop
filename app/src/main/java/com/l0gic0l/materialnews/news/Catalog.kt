@@ -47,7 +47,7 @@ object Catalog {
         of("nyt", "The New York Times", "nytimes.com", "Daily paper; most articles need a subscription", false,
             TOP to "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", US to "https://rss.nytimes.com/services/xml/rss/nyt/US.xml", WORLD to "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", BUSINESS to "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
             TECHNOLOGY to "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", SCIENCE to "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml", HEALTH to "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",
-            SPORTS to "https://rss.nytimes.com/services/xml/rss/nyt/Sports.xml", ENTERTAINMENT to "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml"),
+            SPORTS to "https://www.nytimes.com/athletic/rss/news/", ENTERTAINMENT to "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml"),
         of("thehill", "The Hill", "thehill.com", "American politics", true, US to "https://thehill.com/homenews/feed/"),
         of("politico", "Politico", "politico.com", "American politics", false, US to "https://rss.politico.com/politics-news.xml"),
         of("propublica", "ProPublica", "propublica.org", "Investigations, without profit", false, US to "https://www.propublica.org/feeds/propublica/main"),

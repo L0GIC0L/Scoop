@@ -19,15 +19,17 @@ def ask(url):
     stories = len(re.findall(r"<(?:item|entry)[\s>]", text))
     pictures = len(re.findall(r"<(?:media:content|media:thumbnail|enclosure)|&lt;img|<img|News:Image", text))
     dates = re.findall(r"<(?:pubDate|published|updated|dc:date)>([^<]*)<", text)
-    return f"{'ok  ' if stories else 'FAIL'} {stories:4} stories {pictures:4} pictures, first {dates[1] if len(dates) > 1 else dates[0] if dates else '-'}"
+    if not stories:
+        return f"FAIL answered with {' '.join(text[:160].split())!r}"
+    return f"ok   {stories:4} stories {pictures:4} pictures, first {dates[1] if len(dates) > 1 else dates[0] if dates else '-'}"
 
 
 urls = re.findall(r'to "(https://[^"]+)"', CATALOG.read_text("utf-8"))
-urls += ["https://www.bing.com/news/search?q=solar+power&format=rss", "https://news.google.com/rss/search?q=solar+power&hl=en-US&gl=US&ceid=US:en", "https://easylist.to/easylist/easylist.txt"]
+urls += ["https://www.bing.com/news/search?q=solar+power&format=rss", "https://news.google.com/rss/search?q=solar+power&hl=en-US&gl=US&ceid=US:en"]
 with ThreadPoolExecutor(12) as pool:
     answers = list(pool.map(ask, urls))
 for url, answer in zip(urls, answers):
     print(answer, url)
-failed = sum(a.startswith("FAIL") for a, u in zip(answers, urls) if "easylist" not in u)
+failed = sum(a.startswith("FAIL") for a in answers)
 print(f"{failed} of {len(urls)} failed")
 sys.exit(failed > len(urls) // 5)

@@ -45,15 +45,21 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk apk/material-news.apk
 
       - uses: actions/upload-artifact@v6
+        # The account shares one small store for these. When that is full, the checks themselves still count.
+        continue-on-error: true
         with:
           name: material-news-apk
+          retention-days: 3
           path: apk
 
       # What the screen tests saw, and why a test failed.
       - uses: actions/upload-artifact@v6
+        # The account shares one small store for these. When that is full, the checks themselves still count.
+        continue-on-error: true
         if: always()
         with:
           name: test-pictures-and-reports
+          retention-days: 3
           path: |
             app/src/test/screenshots
             app/build/reports
