@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drives Material News on a running emulator with adb, on the news of the day: reads a story, opens its page without
+# Drives Scoop on a running emulator with adb, on the news of the day: reads a story, opens its page without
 # ads, searches, follows, saves, looks through the settings and puts the widget on the home screen.
 # Usage: app-qa.sh <apk> <output dir> <phone>. Exits 1 if any step failed, or the app crashed or hung.
 set -u

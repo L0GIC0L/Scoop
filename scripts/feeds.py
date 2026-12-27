@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CATALOG = Path(__file__).resolve().parent.parent / "app/src/main/java/com/l0gic0l/materialnews/news/Catalog.kt"
-AGENT = "Mozilla/5.0 (Linux; Android 16) MaterialNews/1.0"
+AGENT = "Mozilla/5.0 (Linux; Android 16) Scoop/1.0"
 
 
 def ask(url):

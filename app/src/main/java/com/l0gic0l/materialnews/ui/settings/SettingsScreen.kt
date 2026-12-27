@@ -269,7 +269,7 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
             val before = app.news.backup()
             when {
                 text == null -> messages.tell("Could not read that file")
-                !app.news.restore(text) -> messages.tell("That is not a Material News backup")
+                !app.news.restore(text) -> messages.tell("That is not a Scoop backup")
                 else -> {
                     app.refresh(false)
                     if (messages.tell("Backup restored", "Undo")) { app.news.restore(before); app.refresh(false) }
@@ -298,10 +298,10 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
     val actions = SettingsActions(
         change = app::prefs,
         reset = { asking = true },
-        backUp = { saveFile.launch("material-news-${LocalDate.now()}.json") },
+        backUp = { saveFile.launch("scoop-${LocalDate.now()}.json") },
         // Some file managers do not know a backup is JSON, so it asks for any file.
         restore = { openFile.launch(arrayOf("*/*")) },
-        exportFeeds = { saveFeeds.launch("material-news.opml") },
+        exportFeeds = { saveFeeds.launch("scoop.opml") },
         importFeeds = { openFeeds.launch(arrayOf("*/*")) },
         pick = { picking = it }, notify = notify,
         browse = { url -> runCatching { browser.openUri(url) }.onFailure { app.say("No app can open $url") } },

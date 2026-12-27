@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MaterialNews"
+rootProject.name = "Scoop"
 include(":app")

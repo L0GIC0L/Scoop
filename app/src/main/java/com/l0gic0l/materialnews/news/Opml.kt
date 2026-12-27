@@ -13,7 +13,7 @@ object Opml {
         }.distinctBy { it.second }
 
     fun write(sources: List<Source>): String = buildString {
-        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n  <head><title>Material News</title></head>\n  <body>\n")
+        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n  <head><title>Scoop</title></head>\n  <body>\n")
         for (s in sources) for ((topic, url) in s.feeds) {
             val name = escape(if (s.feeds.size == 1) s.name else "${s.name}, ${topic.label}")
             append("    <outline type=\"rss\" text=\"$name\" title=\"$name\" xmlUrl=\"${escape(url)}\" htmlUrl=\"https://${escape(s.site)}\"/>\n")
