@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.read
 
+import com.l0gic0l.materialnews.ui.expressive.PopIcon
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -189,7 +190,8 @@ private fun Voice(on: Boolean, paused: Boolean, onPlay: () -> Unit, onPause: () 
     Surface(shape = corner(24.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shadowElevation = 3.dp) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (on && !paused) onPause() else onPlay() }) {
-                if (on && !paused) Icon(Icons.Rounded.Pause, "Pause") else if (paused) Icon(Icons.Rounded.PlayArrow, "Go on") else Icon(Icons.Rounded.Headphones, "Read aloud")
+                val (icon, says) = if (paused) Icons.Rounded.PlayArrow to "Go on" else if (on) Icons.Rounded.Pause to "Pause" else Icons.Rounded.Headphones to "Read aloud"
+                PopIcon(icon, says)
             }
             AnimatedVisibility(on) { IconButton(onStop) { Icon(Icons.Rounded.Stop, "Stop reading") } }
         }

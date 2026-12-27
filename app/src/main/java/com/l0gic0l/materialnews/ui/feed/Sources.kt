@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import com.l0gic0l.materialnews.ui.expressive.PopIcon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,7 +77,7 @@ fun SourceRow(app: Model, source: Source, state: AppState, shape: Shape = corner
             }
             if (source.own && switches) IconButton({ app.news.remove(source); app.sort() }) { Icon(Icons.Rounded.Delete, "Remove ${source.name}") }
             IconButton({ app.news.favorite(source, !starred); app.refresh(false) }) {
-                Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (starred) "Stop following ${source.name}" else "Follow ${source.name}", tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                PopIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (starred) "Stop following ${source.name}" else "Follow ${source.name}", tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (switches) Switch(app.news.isOn(source, state) && source.name !in state.muted, { app.news.switch(source, it); app.refresh(false) }, Modifier.padding(start = 4.dp).semantics { contentDescription = "Stories from ${source.name}" })
         }

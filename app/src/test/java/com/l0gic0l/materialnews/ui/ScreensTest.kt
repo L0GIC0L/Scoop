@@ -1,5 +1,6 @@
 package com.l0gic0l.materialnews.ui
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -296,6 +297,27 @@ class ScreensTest {
     }
 
     @Test fun dark() { start(used.copy(prefs = still.copy(theme = ThemeMode.DARK))); shot("phone_dark"); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_dark_reader") }
+    @Test fun everyCardEndsInItsPlace() {
+        start()
+        lead().assertIsDisplayed()
+        go("Headlines")
+        lead().assertIsDisplayed()
+        // The bookmark that pops up is still one button.
+        compose.onAllNodesWithContentDescription("Save").onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Remove from saved").assertIsDisplayed()
+        shot("phone_bookmarked")
+        go("Saved")
+        lead().assertIsDisplayed()
+        shot("phone_saved")
+    }
+
+    @Test fun withoutMotion() {
+        start(used.copy(prefs = still.copy(reduceMotion = true)))
+        lead().assertIsDisplayed()
+        shot("phone_still")
+    }
+
     @Test fun compact() { start(used.copy(prefs = still.copy(density = Density.COMPACT))); shot("phone_compact") }
     @Test fun sepia() { start(used.copy(prefs = still.copy(paper = Paper.SEPIA))); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_sepia") }
 

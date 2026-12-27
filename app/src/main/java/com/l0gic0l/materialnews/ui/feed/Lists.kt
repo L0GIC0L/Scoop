@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import com.l0gic0l.materialnews.ui.expressive.arriving
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,7 +65,10 @@ fun LazyStaggeredGridScope.across(key: String, content: @Composable () -> Unit) 
 fun LazyStaggeredGridScope.part(key: String, content: @Composable () -> Unit) = item(key, "across", StaggeredGridItemSpan.SingleLane) { content() }
 
 fun LazyStaggeredGridScope.cards(clusters: List<Cluster>, firstLarge: Boolean = false) =
-    itemsIndexed(clusters, key = { _, c -> c.id }, contentType = { _, c -> c.sources >= 3 }) { i, c -> ClusterCard(c, Modifier.animateItem(), large = firstLarge && i == 0) }
+    itemsIndexed(clusters, key = { _, c -> c.id }, contentType = { _, c -> c.sources >= 3 }) { i, c -> ClusterCard(c, Modifier.animateItem().let { if (i < FIRST) it.arriving(i) else it }, large = firstLarge && i == 0) }
+
+/** So many cards rise into place when a page opens. What a scroll brings is there at once. */
+private const val FIRST = 8
 
 /** Pull down to look for news. */
 @Composable

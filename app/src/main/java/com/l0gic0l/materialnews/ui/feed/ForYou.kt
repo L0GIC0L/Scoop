@@ -2,6 +2,9 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import androidx.compose.foundation.layout.Box
+import com.l0gic0l.materialnews.ui.expressive.arriving
+import com.l0gic0l.materialnews.ui.story.LeadRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -106,11 +109,16 @@ fun ForYouScreen(app: Model, go: Ways) {
                 if (!state.welcomed) across("welcome") { Welcome(app) }
                 // Two lists lie side by side where there is room. One alone has the whole width.
                 val lists = listOf(biggest.size > 1, near.isNotEmpty() && place != null, knowledge.isNotEmpty()).count { it }
-                fun list(key: String, content: @Composable () -> Unit) = if (lists > 1) part(key, content) else across(key, content)
+                var order = 0
+                fun list(key: String, content: @Composable () -> Unit) {
+                    val index = order++
+                    val arrives: @Composable () -> Unit = { Box(Modifier.arriving(index)) { content() } }
+                    if (lists > 1) part(key, arrives) else across(key, arrives)
+                }
                 if (biggest.size > 1) list("briefing") {
                     Column {
                         SectionTitle("Your briefing", Modifier.padding(bottom = 8.dp))
-                        Stack(biggest.withIndex().toList()) { (i, c), shape -> StoryRow(c.lead, shape, c, number = i + 1) }
+                        Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c) else StoryRow(c.lead, shape, c, number = i + 1) }
                     }
                 }
                 if (near.isNotEmpty() && place != null) list("near") {
