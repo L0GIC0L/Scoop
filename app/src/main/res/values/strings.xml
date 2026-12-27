@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Material News</string>
+    <string name="app_name">Scoop</string>
     <string name="read_here">Read without ads</string>
     <string name="widget_headlines">Headlines</string>
     <string name="widget_headlines_about">The top stories, as many as fit</string>

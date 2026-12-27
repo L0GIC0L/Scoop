@@ -38,7 +38,7 @@ class NewsApp : Application(), SingletonImageLoader.Factory {
     val background by lazy { Background(this, news, blocker, store) }
 
     /** What the phone's own browser calls itself. A phone without one still reads feeds. */
-    private val agent by lazy { runCatching { WebSettings.getDefaultUserAgent(this) }.getOrDefault("Mozilla/5.0 (Linux; Android) MaterialNews/1.0") }
+    private val agent by lazy { runCatching { WebSettings.getDefaultUserAgent(this) }.getOrDefault("Mozilla/5.0 (Linux; Android) Scoop/1.0") }
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {

@@ -299,9 +299,9 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
             "about", "About", "Version, privacy and what it is built with", Icons.Rounded.Info, 20f, { AboutPreview() },
             listOf(
                 group {
-                    info("Material News $version", "News without ads, accounts or tracking.", Icons.Rounded.Newspaper)
+                    info("Scoop $version", "News without ads, accounts or tracking.", Icons.Rounded.Newspaper)
                     info("Privacy", "The app asks publishers for their feeds, articles and pictures, as a browser would. Searches, and the topics and places you follow, go to Bing News, or to Google News if Bing does not answer. What you read and like stays on the phone.", Icons.Rounded.Lock)
-                    action("Source code", "github.com/L0GIC0L/material-news, under the GNU General Public License 3", Icons.Rounded.Code) { act.browse("https://github.com/L0GIC0L/material-news") }
+                    action("Source code", "github.com/L0GIC0L/scoop, under the GNU General Public License 3", Icons.Rounded.Code) { act.browse("https://github.com/L0GIC0L/scoop") }
                 },
                 group("Built with") { for ((name, gives, url) in LIBRARIES) action(name, gives, Icons.Rounded.Code) { act.browse(url) } },
             ),

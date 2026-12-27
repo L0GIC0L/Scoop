@@ -1,4 +1,4 @@
-# Material News
+# Scoop
 
 A news app for Android in the manner of Google News, in Material You, written in Kotlin with Jetpack Compose and
 Material 3 Expressive. The stories come straight from the publishers' own feeds and open without ads. No accounts, no
@@ -30,7 +30,7 @@ The pictures are from the screen tests, so the headlines in them are made up.
 - The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone.
 - **Web** shows the page itself. What [EasyList and EasyPrivacy](https://easylist.to/) name is stopped before it is fetched, the gaps are closed, and cookie notices are hidden without agreeing to them. The shield counts what was stopped and lets a site's ads back in.
 - The lists come with the app and renew themselves every few days.
-- Share a link from any other app to Material News to read it the same way.
+- Share a link from any other app to Scoop to read it the same way.
 
 Pages for subscribers stay closed: the app blocks ads, it does not open paywalls.
 

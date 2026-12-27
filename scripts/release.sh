@@ -19,7 +19,7 @@ case ${1:-} in
     IN=$2 OUT=$3 KEY=$4
     TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
     mkdir -p "$OUT"
-    name=material-news-$VERSION.apk
+    name=scoop-$VERSION.apk
     # The password is the one of every debug key. What must stay secret is the file. Android only installs an update
     # that was signed with the same key, so it has to be kept.
     "$TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --out "$OUT/$name" "$IN/app-release-unsigned.apk" ||
@@ -29,7 +29,7 @@ case ${1:-} in
     [[ $badge == *"versionCode='$CODE' versionName='$VERSION'"* ]] || die "$name is not version $VERSION: $badge"
     cat "$NEWS" - >"$OUT/notes.md" <<END
 
-**To install** (Android 8.0 or later): download \`material-news-$VERSION.apk\` below, open it, and allow the browser to install apps if Android asks.
+**To install** (Android 8.0 or later): download \`scoop-$VERSION.apk\` below, open it, and allow the browser to install apps if Android asks.
 
 No ads, accounts or tracking.
 END

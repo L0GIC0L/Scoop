@@ -111,6 +111,6 @@ class Http(cacheDir: File, room: Long = 60L shl 20, patience: Long = 6_000, base
 
     private companion object {
         /** Says what kind of program asks, and nothing about who. */
-        const val AGENT = "Mozilla/5.0 (Linux; Android) MaterialNews/1.0"
+        const val AGENT = "Mozilla/5.0 (Linux; Android) Scoop/1.0"
     }
 }
