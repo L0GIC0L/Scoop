@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.story
 
+import com.l0gic0l.materialnews.ui.expressive.PopIcon
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -86,7 +87,7 @@ fun SaveButton(story: Story) {
     val saved = story.url in LocalMarks.current.saved
     val actions = LocalStories.current
     IconButton({ actions.save(story, !saved) }) {
-        Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) "Remove from saved" else "Save", tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        PopIcon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (saved) "Remove from saved" else "Save", tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -191,14 +192,37 @@ private fun CompactCard(cluster: Cluster, modifier: Modifier) {
     }
 }
 
+@Composable
+private fun Number(number: Int) = Box(Modifier.size(32.dp).clip(corner(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+    Text("$number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+}
+
+/** The first line of the briefing: its picture is as wide as the stack, and its headline is larger. Without pictures, or in tighter lists, it is a line like the others. */
+@Composable
+fun LeadRow(story: Story, shape: Shape, cluster: Cluster) {
+    if (!hasPicture() || LocalPrefs.current.density != Density.CARDS) return StoryRow(story, shape, cluster, number = 1)
+    val press = remember { MutableInteractionSource() }
+    Surface(Modifier.fillMaxWidth().pressScale(press, 0.985f), shape = shape, color = cardColor(story)) {
+        Column(Modifier.opens(story, cluster, press).padding(8.dp)) {
+            StoryPicture(story, Modifier.fillMaxWidth().aspectRatio(2f), corner(18.dp))
+            Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Number(1)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(story.title, style = headline(MaterialTheme.typography.titleLarge), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    SourceLine(story, mark = false)
+                }
+            }
+        }
+    }
+}
+
 /** A line in a stack of headlines, with its number in the briefing. */
 @Composable
 fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Modifier = Modifier, number: Int? = null) {
-    Surface(modifier.fillMaxWidth(), shape = shape, color = cardColor(story)) {
-        Row(Modifier.opens(story, cluster).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (number != null) Box(Modifier.size(32.dp).clip(corner(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Text("$number", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
+    val press = remember { MutableInteractionSource() }
+    Surface(modifier.fillMaxWidth().pressScale(press, 0.985f), shape = shape, color = cardColor(story)) {
+        Row(Modifier.opens(story, cluster, press).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (number != null) Number(number)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(story.title, style = headline(MaterialTheme.typography.titleSmall), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 SourceLine(story, mark = false)

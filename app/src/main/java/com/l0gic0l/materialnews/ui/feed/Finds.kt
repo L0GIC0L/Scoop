@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import com.l0gic0l.materialnews.ui.expressive.PopIcon
 import com.l0gic0l.materialnews.news.Fetched
 import com.l0gic0l.materialnews.news.Edition
 import androidx.compose.foundation.clickable
@@ -165,7 +166,7 @@ fun SourceScreen(app: Model, id: String, onBack: () -> Unit) {
     val clusters = remember(source, edition) { app.news.from(source, edition) }
     val starred = id in state.favorites
     PageScaffold(source.name, onBack, subtitle = source.about.ifEmpty { source.site }, actions = {
-        IconButton({ app.news.favorite(source, !starred); app.refresh(false) }) { Icon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (starred) "Stop following" else "Follow", tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconButton({ app.news.favorite(source, !starred); app.refresh(false) }) { PopIcon(if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (starred) "Stop following" else "Follow", tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
     }) { m ->
         Refreshing(status.loading, { app.refresh() }, m) {
             if (clusters.isEmpty()) { if (status.loading) Loading() else Empty("No stories", "${source.name} has nothing new, or is switched off.", Icons.Rounded.Newspaper) }

@@ -2,6 +2,7 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
+import com.l0gic0l.materialnews.ui.expressive.arriving
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,14 +72,14 @@ fun FollowingScreen(app: Model, go: Ways) {
             Empty("Follow what matters to you", "A topic, a team, a person or a town. Publishers you mark with a star are here too.", Icons.Rounded.Star, m, "Choose publishers", go.sources)
         } else Refreshing(status.loading, { app.refresh() }, m) {
             CardGrid {
-                for (f in state.follows) item("f:${f.words}") {
+                state.follows.forEachIndexed { i, f -> item("f:${f.words}") {
                     val clusters = known[f.words].orEmpty()
-                    Followed(f.words, { Icon(if (f.place) Icons.Rounded.Place else Icons.Rounded.Tag, null, tint = MaterialTheme.colorScheme.primary) }, clusters, "Looking for stories…") { go.topic(f.words) }
-                }
-                for (s in favorites) item("s:${s.id}") {
+                    Followed(f.words, { Icon(if (f.place) Icons.Rounded.Place else Icons.Rounded.Tag, null, tint = MaterialTheme.colorScheme.primary) }, clusters, "Looking for stories…", Modifier.arriving(i)) { go.topic(f.words) }
+                } }
+                favorites.forEachIndexed { i, s -> item("s:${s.id}") {
                     val clusters = remember(s, edition) { app.news.from(s, edition) }
-                    Followed(s.name, { SourceMark(s.name) }, clusters, "No new stories") { go.source(s.id) }
-                }
+                    Followed(s.name, { SourceMark(s.name) }, clusters, "No new stories", Modifier.arriving(state.follows.size + i)) { go.source(s.id) }
+                } }
             }
         }
     }
@@ -90,8 +91,8 @@ fun FollowingScreen(app: Model, go: Ways) {
 }
 
 @Composable
-private fun Followed(name: String, icon: @Composable () -> Unit, clusters: List<Cluster>, none: String, onMore: () -> Unit) {
-    Surface(shape = corner(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+private fun Followed(name: String, icon: @Composable () -> Unit, clusters: List<Cluster>, none: String, modifier: Modifier, onMore: () -> Unit) {
+    Surface(shape = corner(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(8.dp)) {
             Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 icon()
