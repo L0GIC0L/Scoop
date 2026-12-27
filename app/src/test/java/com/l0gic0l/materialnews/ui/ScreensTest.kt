@@ -283,8 +283,13 @@ class ScreensTest {
         compose.waitForIdle()
         shot("phone_settings")
         for (page in listOf("Look", "Motion", "News and publishers", "Reading", "Ads and trackers", "Updates and notifications", "Backup and reset", "About")) {
-            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.onNodeWithText(page).performScrollTo()
+            // Scrolled to, the last ones may still lie under the floating bar, which would take the touch.
+            if (page == "Backup and reset" || page == "About") compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.3f) }
             compose.waitForIdle()
+            compose.onNodeWithText(page).performClick()
+            compose.waitForIdle()
+            if (page == "About") compose.onNodeWithText("Scoop ", substring = true).assertExists()
             shot("phone_settings_${page.substringBefore(' ').lowercase()}")
             back()
         }
