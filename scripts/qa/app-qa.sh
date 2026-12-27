@@ -32,6 +32,8 @@ for n in 1 2 3; do
   # Begun anew, the app is at the top of its first page. Swiping there would do too, but a busy emulator takes some swipes for taps.
   app_log; adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
   expect "Your briefing" || continue
+  # Unfolded, the first story's picture leaves the others under the bar and the dock, where a tap would miss them.
+  scroll_to "$n"
   tap "$n" || continue
   for _ in $(seq 1 15); do sleep 1; dump && find_node "min read" --contains >/dev/null && read=1 && break; done
   [ $read = 1 ] && break
