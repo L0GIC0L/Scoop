@@ -71,11 +71,11 @@ jobs:
           mkdir apk
           cp app/build/outputs/apk/release/app-release-unsigned.apk apk/
 
-      - uses: actions/upload-artifact@v6
+      # Handed on through the cache, as the store for artifacts is shared by the whole account and may be full.
+      - uses: actions/cache/save@v5
         with:
-          name: unsigned
+          key: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
           path: apk
-          if-no-files-found: error
 
   publish:
     needs: build
@@ -88,10 +88,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v7
+      # A second attempt may take what the first one built.
+      - uses: actions/cache/restore@v5
         with:
-          name: unsigned
+          key: unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: unsigned-${{ github.run_id }}-
           path: apk
+          fail-on-cache-miss: true
 
       - name: Sign and check
         env:
