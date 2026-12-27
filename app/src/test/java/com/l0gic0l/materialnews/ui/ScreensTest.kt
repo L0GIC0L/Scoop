@@ -1,0 +1,438 @@
+package com.l0gic0l.materialnews.ui
+
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.graphics.Insets
+import android.view.ViewGroup
+import androidx.compose.ui.test.swipe
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import coil3.ColorImage
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.test.FakeImageLoaderEngine
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialnews.FakeWeb
+import com.l0gic0l.materialnews.Fixtures
+import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.data.AppState
+import com.l0gic0l.materialnews.data.Backdrop
+import com.l0gic0l.materialnews.data.Density
+import com.l0gic0l.materialnews.data.Follow
+import com.l0gic0l.materialnews.data.Paper
+import com.l0gic0l.materialnews.data.Store
+import com.l0gic0l.materialnews.data.ThemeMode
+import com.l0gic0l.materialnews.data.TopBar
+import com.l0gic0l.materialnews.data.UiPrefs
+import com.l0gic0l.materialnews.news.News
+import com.l0gic0l.materialnews.news.Topic
+import com.l0gic0l.materialnews.reader.Speaker
+import com.l0gic0l.materialnews.ui.adaptive.Fold
+import com.l0gic0l.materialnews.ui.story.StoryPicture
+import com.l0gic0l.materialnews.ui.theme.NewsTheme
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The whole app on made-up news. What it looked like is in src/test/screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+class ScreensTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val folder = TemporaryFolder()
+    private val web = FakeWeb()
+    private lateinit var app: Model
+    private val opening = mutableStateOf<Opening?>(null)
+    private val still = UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false)
+    private val used = AppState(still, follows = listOf(Follow("Iceland volcano"), Follow("Foldable phones")), welcomed = true)
+
+    @OptIn(DelicateCoilApi::class)
+    @Before fun pictures() {
+        val colors = listOf(0xFF7A8FB8, 0xFFB88A6A, 0xFF6F9C86, 0xFF9A7FA8, 0xFFC0A35E, 0xFF5E93A8).map { it.toInt() }
+        val engine = FakeImageLoaderEngine.Builder().default { chain -> coil3.request.SuccessResult(ColorImage(colors[Math.floorMod(chain.request.data.hashCode(), colors.size)], 800, 450), chain.request) }.build()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(ApplicationProvider.getApplicationContext()).components { add(engine) }.build())
+    }
+
+    private fun start(state: AppState = used, size: DpSize? = null, fold: Fold = Fold(), first: Opening? = null) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val main = Dispatchers.Main.immediate
+        val news = News(web, Store(folder.root), scope, main, main) { Fixtures.NOW }
+        news.update { state }
+        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext())) { Fixtures.NOW }
+        opening.value = first
+        compose.setContent { Box(size?.let { Modifier.requiredSize(it) } ?: Modifier, contentAlignment = Alignment.TopStart) { Shell(app, opening, fold) } }
+        compose.waitUntil(20_000) { !app.news.status.value.loading && (web.down != null || app.news.edition.value.all.isNotEmpty()) }
+        compose.waitForIdle()
+    }
+
+    /** Tells the app what Android draws at the top and the bottom, which Robolectric leaves out. In pixels. */
+    private fun bars(top: Int, bottom: Int) {
+        compose.runOnUiThread {
+            WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false)
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0)).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom)).build()
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), insets)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun shot(name: String) { compose.waitForIdle(); compose.onRoot().captureRoboImage("src/test/screenshots/$name.png") }
+    private fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    private fun go(name: String) { tab(name).performClick(); compose.waitForIdle() }
+    private fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
+    private fun lead() = compose.onAllNodesWithText("Iceland volcano erupts near Grindavik as thousands leave their homes").onFirst()
+    private fun untilShown(text: String) = compose.waitUntil(20_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun everyTabOpens() {
+        start()
+        tab("For you").assertIsSelected()
+        shot("phone_for_you")
+        go("Headlines")
+        shot("phone_headlines")
+        go("Following")
+        shot("phone_following")
+        go("Saved")
+        shot("phone_saved_empty")
+        tab("Saved").assertIsSelected()
+    }
+
+    @Test fun theFirstStartAsksWhatOneLikes() {
+        start(AppState(still))
+        compose.onNodeWithText("What do you like to read?").assertIsDisplayed()
+        shot("phone_welcome")
+        compose.onNodeWithText("Not now").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f) }
+        compose.onNodeWithText("Not now").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Search topics and publishers").assertIsDisplayed()
+        compose.onNodeWithText("What do you like to read?").assertDoesNotExist()
+    }
+
+    /** Touching anything else must not bring up the keyboard. */
+    @Test fun choosingWhatOneLikesDoesNotStartTyping() {
+        start(AppState(still))
+        compose.onNodeWithText("Technology").performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    @Test @Config(sdk = [26]) fun choosingWhatOneLikesOnAnOldPhone() = choosingWhatOneLikesDoesNotStartTyping()
+
+    @Test fun aStoryOpensWithoutItsPageAndClosesAgain() {
+        start()
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        shot("phone_reader")
+        assertEquals(listOf(app.reading.value!!.url), app.news.state.value.history.map { it.story.url })
+        back()
+        assertEquals(null, app.reading.value)
+        lead().assertIsDisplayed()
+    }
+
+    @Test fun theBackGestureTakesTheStoryAlongAndCanBeCalledOff() {
+        start()
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        val back = compose.activity.onBackPressedDispatcher
+        fun swipe() {
+            compose.runOnUiThread { back.dispatchOnBackStarted(BackEventCompat(0f, 900f, 0f, BackEventCompat.EDGE_LEFT)) }
+            compose.waitForIdle()
+            for (i in 1..4) { compose.runOnUiThread { back.dispatchOnBackProgressed(BackEventCompat(80f * i, 900f, i / 10f, BackEventCompat.EDGE_LEFT)) }; compose.waitForIdle() }
+        }
+        swipe()
+        shot("phone_back_gesture")
+        compose.runOnUiThread { back.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertTrue(app.reading.value != null)
+        shot("phone_back_called_off")
+        swipe()
+        compose.runOnUiThread { back.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(null, app.reading.value)
+        lead().assertIsDisplayed()
+    }
+
+    @Test fun pagesGoOnUnderTheBars() {
+        for ((name, theme) in listOf("light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)) {
+            if (name == "light") start() else { compose.runOnUiThread { app.prefs { copy(theme = theme) } }; go("For you") }
+            compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+            shot("phone_scrolled_$name")
+            go("Headlines")
+            compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+            shot("phone_headlines_scrolled_$name")
+        }
+    }
+
+    @Test fun drawnPictures() {
+        val stories = (0..23).map { Fixtures.stories.first().copy(url = "https://example.com/drawn/$it", image = null, topic = Topic.entries[it % Topic.entries.size]) }
+        compose.setContent {
+            NewsTheme(still) {
+                Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                    for (row in stories.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (s in row) StoryPicture(s, Modifier.weight(1f).aspectRatio(1.3f), RoundedCornerShape(18.dp)) }
+                    StoryPicture(stories[4], Modifier.fillMaxWidth().aspectRatio(16f / 9), RoundedCornerShape(22.dp))
+                }
+            }
+        }
+        shot("drawn_pictures")
+    }
+
+    @Test fun aStoryThatCannotBeReadSaysSo() {
+        web.pages = { throw IOException("down") }
+        start()
+        lead().performClick()
+        compose.waitForIdle()
+        shot("phone_reader_failed")
+    }
+
+    @Test fun nothingWithoutAConnectionButTheWordsForIt() {
+        web.down = java.net.UnknownHostException()
+        start()
+        shot("phone_offline")
+        assertTrue(compose.onAllNodesWithText("No connection", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun theMenuOfAStory() {
+        start()
+        lead().performTouchInput { longClick() }
+        compose.waitForIdle()
+        shot("phone_menu")
+    }
+
+    @Test fun searching() {
+        start()
+        compose.onNodeWithText("Search topics and publishers").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("volcano")
+        untilShown("Iceland")
+        shot("phone_search")
+    }
+
+    /** Letter by letter, as people type, so that searches are given up and begun anew. */
+    @Test fun searchingWhileTyping() {
+        start()
+        compose.runOnUiThread { opening.value = Opening(screen = "search") }
+        compose.waitForIdle()
+        for (c in "climate") { compose.onNode(hasSetTextAction()).performTextInput("$c"); compose.mainClock.advanceTimeBy(700); compose.waitForIdle() }
+        compose.onNodeWithText("Follow climate").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Following climate").assertExists()
+    }
+
+    @Test @Config(sdk = [26]) fun searchingOnAnOldPhone() = searchingWhileTyping()
+
+    @Test fun settingsAndTheirPages() {
+        start()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        shot("phone_settings")
+        for (page in listOf("Look", "Motion", "News and publishers", "Reading", "Ads and trackers", "Updates and notifications", "Backup and reset", "About")) {
+            compose.onNodeWithText(page).performScrollTo().performClick()
+            compose.waitForIdle()
+            shot("phone_settings_${page.substringBefore(' ').lowercase()}")
+            back()
+        }
+    }
+
+    @Test fun dark() { start(used.copy(prefs = still.copy(theme = ThemeMode.DARK))); shot("phone_dark"); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_dark_reader") }
+    @Test fun compact() { start(used.copy(prefs = still.copy(density = Density.COMPACT))); shot("phone_compact") }
+    @Test fun sepia() { start(used.copy(prefs = still.copy(paper = Paper.SEPIA))); lead().performClick(); untilShown("Lava reached the harbor road early on Saturday, after"); shot("phone_sepia") }
+
+    @Test fun fullCoverage() {
+        start()
+        go("Headlines")
+        compose.onAllNodesWithText("Full coverage", substring = true).onFirst().performClick()
+        compose.waitForIdle()
+        shot("phone_coverage")
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedTheStoryLiesBesideTheList() {
+        start()
+        shot("fold_for_you")
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        tab("For you").assertIsDisplayed()
+        lead().assertIsDisplayed()
+        shot("fold_reader")
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedInTheDark() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.DARK)))
+        shot("fold_dark_for_you")
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f, durationMillis = 300) }
+        go("Headlines")
+        compose.onAllNodesWithText("Full coverage", substring = true).onFirst().performTouchInput { swipeUp(startY = 0f, endY = -500f) }
+        shot("fold_dark_reader")
+    }
+
+    /** The size of a Pixel Fold with small things, and what Android draws at its edges. */
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedAStoryIsAPanelBesideThePage() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.DARK, backdrop = Backdrop.WAVES)))
+        bars(top = 99, bottom = 54)
+        shot("front_for_you")
+        go("Headlines")
+        shot("front_headlines")
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.5f)) }
+        shot("front_headlines_scrolled")
+        go("For you")
+        val whole = compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.waitForIdle()
+        assertTrue("the page makes room", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right < 450.dp)
+        for (t in listOf("For you", "Headlines", "Following", "Saved")) tab(t).assertIsDisplayed()
+        shot("front_story")
+        compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
+        compose.onNodeWithTag("reader").performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.4f) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Read aloud").assertDoesNotExist()
+        compose.onNodeWithTag("reader").performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.5f) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Read aloud").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.8f), Offset(width * 0.3f, height * 0.3f)) }
+        shot("front_story_scrolled")
+        val panel = compose.onNodeWithTag("reader").fetchSemanticsNode().boundsInRoot
+        val seen = compose.onRoot().captureToImage().toPixelMap()
+        val x = panel.left.toInt() + 2
+        for (y in listOf(1, seen.height - 2)) assertEquals("the panel's edge is straight at $y", seen[x + 100, 5], seen[x, y])
+        val on = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread { on.dispatchOnBackStarted(BackEventCompat(0f, 900f, 0f, BackEventCompat.EDGE_LEFT)); on.dispatchOnBackProgressed(BackEventCompat(400f, 900f, 0.5f, BackEventCompat.EDGE_LEFT)) }
+        shot("front_back_gesture")
+        compose.runOnUiThread { on.dispatchOnBackCancelled() }
+        compose.waitForIdle()
+        assertEquals(panel.left, compose.onNodeWithTag("reader").fetchSemanticsNode().boundsInRoot.left, 1f)
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.3f), Offset(width * 0.3f, height * 0.9f)) }
+        compose.waitForIdle()
+        assertTrue("the page takes it back", compose.onNodeWithText("Search topics and publishers").getUnclippedBoundsInRoot().right == whole)
+    }
+
+    /** Opened from outside for one of its places, the app shows that place, not what was last open over it. */
+    @Test fun openedForAPlaceShowsThatPlace() {
+        start()
+        for (screen in listOf("search", "following", "home")) {
+            compose.runOnUiThread { opening.value = Opening(screen = screen) }
+            compose.waitForIdle()
+        }
+        tab("For you").assertIsSelected()
+        lead().assertExists()
+    }
+
+    /** Beside each other, what was opened last goes first. */
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedBackTakesWhatWasOpenedLast() {
+        start()
+        // A story from another app, opened over a page that was itself just opened.
+        compose.runOnUiThread { opening.value = Opening(screen = "following") }
+        compose.waitForIdle()
+        compose.runOnUiThread { opening.value = Opening(story = "https://news.example.com/volcano") }
+        untilShown("min read")
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+        tab("Following").assertIsSelected()
+        go("For you")
+        // A page that is opened beside a story.
+        lead().performClick()
+        untilShown("min read")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Look").performClick()
+        compose.waitForIdle()
+        back()
+        compose.onNodeWithTag("reader").assertExists()
+        compose.onNodeWithText("Search settings").assertIsDisplayed()
+        back()
+        compose.onNodeWithTag("reader").assertExists()
+        lead().assertExists()
+        back()
+        compose.onNodeWithTag("reader").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "w990dp-h825dp-360dpi") fun unfoldedOnOtherPaper() {
+        start(used.copy(prefs = still.copy(theme = ThemeMode.LIGHT, paper = Paper.GRAY)))
+        bars(top = 99, bottom = 54)
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        shot("front_paper")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        shot("front_settings")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xhdpi") fun aPhoneHeldSidewaysHasARail() {
+        start()
+        shot("land_for_you")
+        lead().performClick()
+        untilShown("min read")
+        shot("land_reader")
+    }
+
+    @Test fun theFloatingTopBar() {
+        start(used.copy(prefs = still.copy(topBar = TopBar.FLOATING)))
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+        shot("phone_floating_top")
+    }
+
+    @Test fun opensAnAddressThatWasShared() {
+        start(first = Opening(story = "https://news.example.com/volcano"))
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        untilShown("Volcano wakes near Grindavik")
+    }
+}

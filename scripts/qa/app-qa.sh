@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Drives Material News on a running emulator with adb, on the news of the day: reads a story, opens its page without
+# ads, searches, follows, saves, looks through the settings and puts the widget on the home screen.
+# Usage: app-qa.sh <apk> <output dir> <phone>. Exits 1 if any step failed, or the app crashed or hung.
+set -u
+APK=$1
+OUT=$2
+PHONE=${3:-pixel_6}
+PKG=io.github.l0gic0l.materialnews
+CODE=com.l0gic0l.materialnews
+. "$(dirname "$0")/lib.sh"
+
+open_at() { adb shell am start -a android.intent.action.VIEW -f 0x14000000 -n "$PKG/$CODE.MainActivity" --es screen "$1" >/dev/null; sleep 2; }
+
+begin
+
+# ---- First start -------------------------------------------------------------------------------------------
+adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
+expect "What do you like to read?"
+tap "Technology"
+shot 01-welcome
+no_keyboard
+scroll_to "Done"
+tap "Done"
+expect "Your briefing" && shot 02-for-you
+scroll_down; scroll_down; shot 03-picks
+
+# ---- A story -----------------------------------------------------------------------------------------------
+# Some pages can only be read in the browser. Of the first three, one must be readable at once.
+read=0
+for n in 1 2 3; do
+  # Begun anew, the app is at the top of its first page. Swiping there would do too, but a busy emulator takes some swipes for taps.
+  app_log; adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
+  expect "Your briefing" || continue
+  tap "$n" || continue
+  for _ in $(seq 1 15); do sleep 1; dump && find_node "min read" --contains >/dev/null && read=1 && break; done
+  [ $read = 1 ] && break
+  shot "04-story-$n-not-readable"
+  back
+done
+if [ $read = 1 ]; then
+  log "ok: story $n is readable"
+  shot 04-reader
+  tap "Save"
+  scroll_down; shot 05-reader-further
+  ties "before a web page"
+  tap "Web"
+  sleep 15
+  shot 06-web
+  ties "on a web page"
+  scroll_down; sleep 2; shot 07-web-further
+  back
+else fail "none of the first three stories could be read"; fi
+open_at saved; shot 08-saved
+
+# ---- The other pages ---------------------------------------------------------------------------------------
+tap "Headlines"; sleep 2; shot 09-headlines
+tap "World"; sleep 2; shot 10-world
+open_at search; keyboard
+for c in c l i m a t e; do adb shell input text $c; sleep 0.4; done; sleep 6
+expect "Follow climate" && tap "Follow climate"
+shot 11-search
+back; open_at following; sleep 3; shot 12-following
+
+# Another app shares an address.
+adb shell am start -a android.intent.action.SEND -t text/plain -n "$PKG/$CODE.MainActivity" --es android.intent.extra.TEXT "https://en.wikipedia.org/wiki/Newspaper" >/dev/null
+expect "min read" --contains && shot 13-shared
+tap "Close"
+
+open_at home; tap "Settings"
+expect "Search settings" && shot 14-settings
+for page in "Look" "Reading" "Ads and trackers" "Updates and notifications" "About"; do
+  scroll_to "$page"; tap "$page"; shot "15-$(echo "$page" | cut -d' ' -f1 | tr 'A-Z' 'a-z')"; back
+done
+
+adb shell cmd uimode night yes; sleep 2; open_at home; shot 16-dark; adb shell cmd uimode night no
+
+# ---- Without a connection, what is saved can still be read -------------------------------------------------
+if [ "$PHONE" = pixel_6 ] && [ $read = 1 ]; then
+  adb shell cmd connectivity airplane-mode enable; sleep 3
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
+  expect "Your briefing" && shot 17-offline
+  adb shell cmd connectivity airplane-mode disable
+fi
+
+check_log
+finish
