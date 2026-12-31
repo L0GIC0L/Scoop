@@ -31,6 +31,7 @@ if find_node "Pause the news" >/dev/null; then
   adb shell input keyevent 3; sleep 2
   if adb shell dumpsys activity services "$PKG" | grep -A 25 ListenService | grep -q "isForeground=true"; then log "it reads on behind the home screen"; else fail "it stops reading when the app is left"; fi
   # As a headset does it.
+  log "buttons go to: $(adb shell dumpsys media_session | grep -i "media button session is" | head -1 | tr -d '\r')"
   adb shell input keyevent 127; sleep 2; open_at home
   expect "Go on with the news" && tap "Stop the news"
 else log "nothing is read aloud: this image has no voice"; expect "Your briefing"; fi

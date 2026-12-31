@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 
@@ -33,17 +35,36 @@ class PhoneTurn(private val context: Context) : Turn {
     override fun take(): Boolean {
         if (sound.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         awake.acquire()
+        beHeard()
         if (!listening) { listening = true; ContextCompat.registerReceiver(context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
         return true
+    }
+
+    private var silence: AudioTrack? = null
+
+    /**
+     * Android gives the buttons of a headset to the app that was last heard itself. The voice belongs to another app,
+     * so without this moment of silence of our own the buttons would do nothing, or start the music from before.
+     */
+    private fun beHeard() {
+        runCatching {
+            silence?.release()
+            val format = AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+            silence = AudioTrack.Builder().setAudioAttributes(SPOKEN).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(RATE).build().apply { write(ShortArray(RATE / 2), 0, RATE / 2); play() }
+        }
     }
 
     private fun rest() { if (awake.isHeld) awake.release() }
 
     override fun leave() {
         rest()
+        silence?.release(); silence = null
         if (listening) { listening = false; context.unregisterReceiver(unplugged) }
         sound.abandonAudioFocusRequest(request)
     }
 
-    companion object { val SPOKEN: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build() }
+    companion object {
+        private const val RATE = 16_000
+        val SPOKEN: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    }
 }

@@ -1,0 +1,3 @@
+- Each topic and place you follow says how many stories are new since you last looked at it
+- A bell on each one: be told about your town, and not about the other nine
+- Put what you follow in your own order, by dragging
