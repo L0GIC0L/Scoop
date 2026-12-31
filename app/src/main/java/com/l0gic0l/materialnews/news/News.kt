@@ -78,6 +78,8 @@ class News(
     val found: StateFlow<Map<String, Fetched>> = _found
 
     private var shelf = Shelf()
+    /** Pairs of stories about one event that their words alone do not show, by their addresses. */
+    @Volatile private var same: List<Pair<String, String>> = emptyList()
     private val refreshing = Mutex()
     private val sorting = Mutex()
     private val opened = scope.async(io) { shelf = store.read(SHELF, Shelf.serializer()) ?: Shelf(); _found.value = store.read(FOUND, Shelf.serializer())?.feeds.orEmpty() }
@@ -142,10 +144,13 @@ class News(
         _edition.value = withContext(compute) {
             // What a publisher that was switched off had to say goes at once, not with the next look for news.
             val on = sources(s).filter { isOn(it, s) }.map { it.id }.toSet()
-            arrange(s, shelf.feeds.values.flatMap { it.stories }.filter { it.sourceId in on }, now)
+            arrange(s, shelf.feeds.values.flatMap { it.stories }.filter { it.sourceId in on }, now, same)
         }
         if (_status.value.at == 0L) _status.update { it.copy(at = shelf.feeds.values.maxOfOrNull { f -> f.at } ?: 0) }
     }
+
+    /** Puts the two stories of each pair into one group from now on. */
+    suspend fun join(pairs: List<Pair<String, String>>) { if (pairs != same) { same = pairs; opened.await(); sort() } }
 
     // Topics, searches and publishers
 
@@ -274,13 +279,13 @@ class News(
         /** Older stories are not news any more. */
         private const val OLD = 4 * 24 * 3600
 
-        fun arrange(s: AppState, stories: List<Story>, now: Long): Edition {
+        fun arrange(s: AppState, stories: List<Story>, now: Long, same: List<Pair<String, String>> = emptyList()): Edition {
             // Some publishers write little and well; from them older stories are welcome too.
             val fresh = stories.groupBy { it.sourceId }.flatMap { (_, own) -> own.sortedByDescending { it.at }.let { o -> o.filterIndexed { i, it -> now - it.at < OLD || i < 3 && now - it.at < 5 * OLD } } }.filter { it.source !in s.muted }
             // The same story can be in several sections of a publisher; the special one says more than the front page.
             val once = fresh.groupBy { it.url }.map { (_, same) -> same.maxBy { it.topic?.ordinal ?: 0 } }
             val sections = fresh.groupBy({ it.url }, { it.topic })
-            val clusters = Grouping.group(once, now)
+            val clusters = Grouping.join(Grouping.group(once, now), same, now)
             val weights = clusters.associateWith { Grouping.weight(it, now) }
             val topics = Topic.entries.associateWith { topic ->
                 clusters.filter { c -> if (topic == Topic.TOP) c.stories.any { topic in sections.getValue(it.url) } || c.sources >= 3 else c.stories.count { topic in sections.getValue(it.url) } * 2 >= c.stories.size }

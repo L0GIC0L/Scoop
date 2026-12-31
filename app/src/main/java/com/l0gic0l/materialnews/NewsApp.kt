@@ -8,6 +8,8 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.brief.Briefer
+import com.l0gic0l.materialnews.brief.TritomitePen
 import com.l0gic0l.materialnews.data.Http
 import com.l0gic0l.materialnews.data.Store
 import com.l0gic0l.materialnews.data.Web
@@ -34,8 +36,9 @@ class NewsApp : Application(), SingletonImageLoader.Factory {
     private val web: Web get() = http
     private val store by lazy { Store(filesDir) }
     val news by lazy { News(web, store, scope) }
+    val briefer by lazy { Briefer(news, TritomitePen(this), store, scope) }
     val blocker by lazy { Blocker(this, web, scope) }
-    val background by lazy { Background(this, news, blocker, store) }
+    val background by lazy { Background(this, news, blocker, briefer, store) }
 
     /** What the phone's own browser calls itself. A phone without one still reads feeds. */
     private val agent by lazy { runCatching { WebSettings.getDefaultUserAgent(this) }.getOrDefault("Mozilla/5.0 (Linux; Android) Scoop/1.0") }

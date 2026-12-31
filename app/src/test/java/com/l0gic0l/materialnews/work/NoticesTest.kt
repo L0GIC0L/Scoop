@@ -1,6 +1,8 @@
 package com.l0gic0l.materialnews.work
 
 import com.l0gic0l.materialnews.Fixtures
+import com.l0gic0l.materialnews.brief.Digest
+import com.l0gic0l.materialnews.brief.Told
 import com.l0gic0l.materialnews.data.AppState
 import com.l0gic0l.materialnews.data.Follow
 import com.l0gic0l.materialnews.data.UiPrefs
@@ -41,5 +43,14 @@ class NoticesTest {
     @Test fun quietHoursGoRoundMidnight() {
         val p = UiPrefs(quietFrom = 22 * 60, quietTo = 7 * 60)
         assertEquals(listOf(true, true, false, false), listOf(23, 3, 7, 12).map { Notices.quiet(p, it * 60) })
+    }
+
+    @Test fun theBriefingTellsWhatWasWritten() {
+        assertEquals(null, Notices.briefing(edition)!!.whole)
+        val first = edition.briefing.first()
+        val digest = Digest(told = listOf(Told(listOf(first.stories.last().url), "Lava reached the U.S. base. It will slow down.", Fixtures.NOW)))
+        val lines = Notices.briefing(edition, digest)!!.whole!!.lines()
+        assertEquals("• Lava reached the U.S. base.", lines[0])
+        assertEquals("• ${edition.briefing[1].lead.title}", lines[1])
     }
 }

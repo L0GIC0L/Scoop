@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.brief.Briefer
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.news.News
@@ -21,7 +22,7 @@ class Message(val text: String, val action: String? = null, val then: () -> Unit
 
 /** What the screens share. */
 @Stable
-class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val clock: () -> Long = { System.currentTimeMillis() / 1000 }) : ViewModel() {
+class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val briefer: Briefer, val clock: () -> Long = { System.currentTimeMillis() / 1000 }) : ViewModel() {
     private val _reading = MutableStateFlow<Story?>(null)
     /** The story that is open. */
     val reading: StateFlow<Story?> = _reading
@@ -48,6 +49,9 @@ class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val cloc
 
     fun refresh(force: Boolean = true) = viewModelScope.launch { news.refresh(force) }
     fun sort() = viewModelScope.launch { news.sort() }
+
+    /** Has the biggest stories summed up now. */
+    fun brief() = viewModelScope.launch { briefer.write()?.let { say(it) } }
 
     fun save(story: Story, on: Boolean) {
         val before = news.state.value.saved

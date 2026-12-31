@@ -21,3 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Scoop"
 include(":app")
+// The way to the app that holds the language model. A copy of the folder "client" of github.com/L0GIC0L/Tritomite; change it there.
+include(":tritomite")

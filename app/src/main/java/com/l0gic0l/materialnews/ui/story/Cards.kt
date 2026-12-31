@@ -3,6 +3,16 @@
 package com.l0gic0l.materialnews.ui.story
 
 import com.l0gic0l.materialnews.ui.expressive.PopIcon
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -143,16 +153,34 @@ private fun OtherRow(story: Story, shape: Shape) {
     }
 }
 
+/** Leads to all that was written about the same thing. */
+@Composable
+private fun CoverageButton(cluster: Cluster) {
+    val actions = LocalStories.current
+    Surface({ actions.cover(cluster) }, shape = corner(20.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+        Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
+            Text("Full coverage · ${cluster.sources}", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+/** What a language model wrote about a story of the briefing. It unfolds when it comes while someone looks. */
+@Composable
+private fun ToldText(text: String?, start: Dp) {
+    // It is still to be seen while it folds away.
+    var last by remember { mutableStateOf(text) }
+    SideEffect { if (text != null) last = text }
+    AnimatedVisibility(text != null, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()), exit = shrinkVertically() + fadeOut()) {
+        Text((text ?: last).orEmpty(), Modifier.fillMaxWidth().padding(start = start, end = 14.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun Foot(story: Story, cluster: Cluster) {
     val actions = LocalStories.current
     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (cluster.sources > 1) Surface({ actions.cover(cluster) }, shape = corner(20.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-            Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Layers, null, Modifier.size(18.dp))
-                Text("Full coverage · ${cluster.sources}", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
-        }
+        if (cluster.sources > 1) CoverageButton(cluster)
         Spacer(Modifier.weight(1f))
         SaveButton(story)
         MenuButton(story, cluster)
@@ -199,35 +227,45 @@ private fun Number(number: Int) = Box(Modifier.size(32.dp).clip(corner(12.dp)).b
 
 /** The first line of the briefing: its picture is as wide as the stack, and its headline is larger. Without pictures, or in tighter lists, it is a line like the others. */
 @Composable
-fun LeadRow(story: Story, shape: Shape, cluster: Cluster) {
-    if (!hasPicture() || LocalPrefs.current.density != Density.CARDS) return StoryRow(story, shape, cluster, number = 1)
+fun LeadRow(story: Story, shape: Shape, cluster: Cluster, told: String? = null) {
+    if (!hasPicture() || LocalPrefs.current.density != Density.CARDS) return StoryRow(story, shape, cluster, number = 1, told = told)
     val press = remember { MutableInteractionSource() }
     Surface(Modifier.fillMaxWidth().pressScale(press, 0.985f), shape = shape, color = cardColor(story)) {
-        Column(Modifier.opens(story, cluster, press).padding(8.dp)) {
-            StoryPicture(story, Modifier.fillMaxWidth().aspectRatio(2f), corner(18.dp))
-            Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Number(1)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(story.title, style = headline(MaterialTheme.typography.titleLarge), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    SourceLine(story, mark = false)
+        Column {
+            Column(Modifier.opens(story, cluster, press)) {
+                StoryPicture(story, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp).fillMaxWidth().aspectRatio(2f), corner(18.dp))
+                Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Number(1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(story.title, style = headline(MaterialTheme.typography.titleLarge), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        SourceLine(story, mark = false)
+                    }
                 }
+                ToldText(told, start = 58.dp)
             }
+            if (told != null && cluster.sources > 1) Box(Modifier.padding(start = 58.dp, bottom = 12.dp)) { CoverageButton(cluster) }
         }
     }
 }
 
-/** A line in a stack of headlines, with its number in the briefing. */
+/** A line in a stack of headlines. In the briefing it has its number, and what was [told] about it. */
 @Composable
-fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Modifier = Modifier, number: Int? = null) {
+fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Modifier = Modifier, number: Int? = null, told: String? = null) {
     val press = remember { MutableInteractionSource() }
     Surface(modifier.fillMaxWidth().pressScale(press, 0.985f), shape = shape, color = cardColor(story)) {
-        Row(Modifier.opens(story, cluster, press).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (number != null) Number(number)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(story.title, style = headline(MaterialTheme.typography.titleSmall), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                SourceLine(story, mark = false)
+        Column {
+            Column(Modifier.opens(story, cluster, press)) {
+                Row(Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (number != null) Number(number)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(story.title, style = headline(MaterialTheme.typography.titleSmall), color = ink(story), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        SourceLine(story, mark = false)
+                    }
+                    if (hasPicture()) StoryPicture(story, Modifier.size(64.dp), corner(14.dp))
+                }
+                ToldText(told, start = 58.dp)
             }
-            if (hasPicture()) StoryPicture(story, Modifier.size(64.dp), corner(14.dp))
+            if (told != null && cluster != null && cluster.sources > 1) Box(Modifier.padding(start = 58.dp, bottom = 12.dp)) { CoverageButton(cluster) }
         }
     }
 }

@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.l0gic0l.materialnews.NewsApp
 import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.brief.Briefer
 import com.l0gic0l.materialnews.data.Store
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.news.News
@@ -21,9 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What happens while nobody is looking: the news and the filter lists are brought up to date, and what was asked for is told. */
-class Background(private val context: Context, private val news: News, private val blocker: Blocker, private val store: Store, private val io: CoroutineDispatcher = Dispatchers.IO, private val clock: () -> ZonedDateTime = ZonedDateTime::now) {
+class Background(private val context: Context, private val news: News, private val blocker: Blocker, private val briefer: Briefer, private val store: Store, private val io: CoroutineDispatcher = Dispatchers.IO, private val clock: () -> ZonedDateTime = ZonedDateTime::now) {
     private val notifier = Notifier(context)
     private val telling = Mutex()
 
@@ -44,13 +46,15 @@ class Background(private val context: Context, private val news: News, private v
         // Without permission nothing would be seen, and it must not count as told.
         if (!notifier.allowed) return@withLock
         val before = withContext(io) { store.read(SENT, Sent.serializer()) } ?: Sent()
-        val due = Notices.due(news.state.value, news.edition.value, news.found.value, before, clock())
+        // The briefing is told with what a model writes about it, or without if that takes too long for Android's patience.
+        if (Notices.briefingDue(news.state.value.prefs, before, clock())) withTimeoutOrNull(PATIENCE) { briefer.forNotice() }
+        val due = Notices.due(news.state.value, news.edition.value, news.found.value, before, clock(), briefer.digest.value)
         // First written down, then sent: rather once too few than again and again.
         if (due.sent != before) withContext(io) { store.write(SENT, Sent.serializer(), due.sent) }
         due.notices.forEach(notifier::show)
     }
 
-    private companion object { const val SENT = "sent.json" }
+    private companion object { const val SENT = "sent.json"; const val PATIENCE = 5 * 60_000L }
 }
 
 /** The phone wakes the app for this every now and then. */

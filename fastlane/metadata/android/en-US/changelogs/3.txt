@@ -1,0 +1,4 @@
+- Your briefing in sentences: with the app Tritomite and its language model on the phone, each of the biggest stories is summed up once a day
+- Stories about the same event that are worded differently are put together
+- The daily notification tells the summaries too
+- Nothing leaves the phone, and without Tritomite everything stays as it was

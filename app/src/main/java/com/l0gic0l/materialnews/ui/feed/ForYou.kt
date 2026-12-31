@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Interests
@@ -30,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.l0gic0l.materialnews.brief.There
 import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.ui.Model
 import com.l0gic0l.materialnews.ui.components.PageScaffold
@@ -76,6 +80,9 @@ fun ForYouScreen(app: Model, go: Ways) {
     val edition by app.news.edition.collectAsStateWithLifecycle()
     val status by app.news.status.collectAsStateWithLifecycle()
     val found by app.news.found.collectAsStateWithLifecycle()
+    val digest by app.briefer.digest.collectAsStateWithLifecycle()
+    val writing by app.briefer.writing.collectAsStateWithLifecycle()
+    val there by app.briefer.pen.there.collectAsStateWithLifecycle()
     val now = LocalNow.current
     val place = state.follows.firstOrNull { it.place }
     LaunchedEffect(place, status.at) { if (place != null) app.news.search(place.words, every = 30 * 60) }
@@ -92,9 +99,9 @@ fun ForYouScreen(app: Model, go: Ways) {
     ) { m ->
         Refreshing(status.loading, { app.refresh() }, m) {
             val biggest = edition.briefing
-            val told = biggest.map { it.id }.toSet()
-            val knowledge = edition.knowledge.filter { it.id !in told }.take(4)
-            val shown = told + knowledge.map { it.id }
+            val big = biggest.map { it.id }.toSet()
+            val knowledge = edition.knowledge.filter { it.id !in big }.take(4)
+            val shown = big + knowledge.map { it.id }
             val rest = edition.forYou.filter { it.id !in shown }
             if (biggest.isEmpty() && rest.isEmpty()) {
                 val problem = status.problem
@@ -117,8 +124,14 @@ fun ForYouScreen(app: Model, go: Ways) {
                 }
                 if (biggest.size > 1) list("briefing") {
                     Column {
-                        SectionTitle("Your briefing", Modifier.padding(bottom = 8.dp))
-                        Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c) else StoryRow(c.lead, shape, c, number = i + 1) }
+                        val told = if (state.prefs.written) biggest.map { digest.about(it)?.text } else biggest.map { null }
+                        val writes = state.prefs.written && there == There.READY
+                        if (writes || writing) BriefingTitle(writing, writes && biggest.any { digest.wants(it, now) }) { app.brief() } else SectionTitle("Your briefing", Modifier.padding(bottom = 8.dp))
+                        Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c, told[i]) else StoryRow(c.lead, shape, c, number = i + 1, told = told[i]) }
+                        if (told.any { it != null }) Text(
+                            "Summed up on this phone by ${digest.by ?: "a language model"}. It makes mistakes, so open a story for the facts.",
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 if (near.isNotEmpty() && place != null) list("near") {
@@ -139,6 +152,21 @@ fun ForYouScreen(app: Model, go: Ways) {
                 across("picks") { SectionTitle("Picks for you") }
                 cards(rest, firstLarge = true)
             }
+        }
+    }
+}
+
+/** The heading of the briefing where a language model writes about it: with a button while there is [more] to write about. */
+@Composable
+private fun BriefingTitle(writing: Boolean, more: Boolean, onWrite: () -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle("Your briefing", Modifier.weight(1f))
+        if (writing) Row(Modifier.padding(end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            LoadingIndicator(Modifier.size(28.dp))
+            Text("Summing up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        } else if (more) TextButton(onWrite, shapes = ButtonDefaults.shapes()) {
+            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
+            Text("Sum up", Modifier.padding(start = 8.dp))
         }
     }
 }
