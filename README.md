@@ -21,7 +21,7 @@ The pictures are from the screen tests, so the headlines in them are made up.
 - **Your briefing in sentences**: if [Tritomite](https://github.com/L0GIC0L/Tritomite) with its language model is on the phone, it sums up each of the biggest stories in about two sentences once a day, and puts stories about the same event together. Names and numbers that are not in the reports are thrown out. It all happens on the phone. Without Tritomite the briefing is headlines alone.
 - **Headlines**: top stories, U.S., world, business, technology, Linux, science, health, sports and entertainment.
 - **Full coverage**: stories about the same thing are put together, and one touch shows all publishers' versions.
-- **Following**: topics, places and publishers of your choice. **Saved**: read later without a connection, and a history.
+- **Following**: topics, places and publishers of your choice, in your order, with what is new since the last visit and a bell for each. **Saved**: read later without a connection, and a history.
 - About fifty publishers, eight of them on Linux and open source, to switch on or off, any RSS or Atom feed besides, and OPML files from other readers.
 - Search across the web's news.
 - Hide a subject by its words, or a publisher altogether.

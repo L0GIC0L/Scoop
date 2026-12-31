@@ -166,6 +166,30 @@ class ScreensTest {
         tab("Saved").assertIsSelected()
     }
 
+    @Test fun followingWithMoreCare() {
+        start(used.copy(follows = listOf(Follow("Iceland volcano", seen = Fixtures.NOW - 30 * 86_400), Follow("Foldable phones"))))
+        go("Following")
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(" new", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnUiThread { app.news.ring("Iceland volcano", true) }
+        shot("phone_following_care")
+        compose.onNodeWithContentDescription("Stop notifications about Iceland volcano").assertExists()
+        compose.onNodeWithContentDescription("Notify me about Foldable phones").assertExists()
+        compose.onAllNodesWithText("More").onFirst().performClick()
+        untilShown("new since your last visit"); shot("phone_topic_new")
+        assertEquals(Fixtures.NOW, app.news.state.value.follows[0].seen)
+        back(); go("Following")
+        assertTrue("seen by now", compose.onAllNodesWithText(" new", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun puttingWhatIsFollowedInOrder() {
+        var order = emptyList<String>()
+        compose.setContent { com.l0gic0l.materialnews.ui.feed.InOrder(used.follows) { order = it } }
+        shot("follow_order")
+        val moves = compose.onNodeWithContentDescription("Move Foldable phones").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        compose.runOnUiThread { moves.single { it.label == "Move up" }.action() }
+        assertEquals(listOf("Foldable phones", "Iceland volcano"), order)
+    }
+
     @Test fun theFirstStartAsksWhatOneLikes() {
         start(AppState(still))
         compose.onNodeWithText("What do you like to read?").assertIsDisplayed()

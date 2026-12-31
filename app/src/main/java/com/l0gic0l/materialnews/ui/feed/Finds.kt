@@ -144,7 +144,11 @@ fun TopicScreen(app: Model, words: String, onBack: () -> Unit) {
     LaunchedEffect(words) { look(10 * 60) }
     val known = rememberAbout(app, words, found, edition)
     val clusters = known.orEmpty()
-    PageScaffold(words, onBack) { m ->
+    // Since the last time, not since this one.
+    val since = rememberSaveable(words) { app.news.state.value.follows.firstOrNull { it.words.equals(words, true) }?.seen ?: 0 }
+    LaunchedEffect(words) { app.news.visit(words) }
+    val new = clusters.since(since)
+    PageScaffold(words, onBack, subtitle = if (new > 0) "$new new since your last visit" else null) { m ->
         Refreshing(busy, { look(0) }, m) {
             if (known != null && clusters.isEmpty() && !busy) Empty("Nothing found", problem ?: "There is nothing new about this.", Icons.Rounded.SearchOff, action = "Try again") { look(0) }
             else CardGrid {

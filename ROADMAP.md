@@ -4,11 +4,10 @@ Small releases, one idea each. The order can change. What is done is in the [rel
 
 ## Now
 
-- **1.4: Listen to the news.** The briefing or all saved stories read aloud one after the other, with the screen off, a notification and headset buttons.
+- **1.5: Follow with more care.** New since the last visit on each topic, notifications on or off for each, and topics put in order by hand.
 
 ## Next
 
-- **1.5: Follow with more care.** New since the last visit on each topic, notifications on or off for each, and topics put in order by hand.
 - **1.6: What the followed topics brought.** With [Tritomite](https://github.com/L0GIC0L/Tritomite), a few sentences a week on each topic, by the same rules as the briefing: names and numbers that are not in the reports are thrown out.
 
 ## Later

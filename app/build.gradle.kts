@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.l0gic0l.materialnews"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         manifestPlaceholders["label"] = "@string/app_name"
     }
 

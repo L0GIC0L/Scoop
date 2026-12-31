@@ -74,7 +74,7 @@ object Notices {
                     told += big.stories.map { it.url }
                 }
             }
-            if (p.followAlerts) for (f in s.follows) {
+            if (p.followAlerts) for (f in s.follows.filterNot { it.quiet }) {
                 val stories = (edition.all.flatMap { it.stories }.filter(Taste.matcher(f)) + found[f.words.lowercase()]?.stories.orEmpty()).filter { isNew(it) }.filterNot(Taste.unwanted(s, f.words)).distinctBy { it.url }.sortedByDescending { it.at }
                 val first = stories.firstOrNull() ?: continue
                 out += if (stories.size == 1) Notice(Channel.FOLLOWED, "f:${f.words}", first.title, "${f.words} · ${first.source}", url = first.url)

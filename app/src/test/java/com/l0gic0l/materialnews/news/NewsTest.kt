@@ -101,6 +101,21 @@ class NewsTest {
         assertTrue(n.state.value.follows.isEmpty())
     }
 
+    @Test fun followsWithMoreCare() = runTest {
+        val n = news()
+        for (w in listOf("Iceland", "Climate", "Chess")) n.follow(w)
+        assertTrue("nothing from before is new", n.state.value.follows.all { it.seen > 0 })
+        n.arrangeFollows(listOf("Chess", "Iceland"))
+        assertEquals(listOf("Chess", "Iceland", "Climate"), n.state.value.follows.map { it.words })
+        n.ring("Iceland", true)
+        assertTrue(n.state.value.prefs.followAlerts)
+        assertEquals("the first bell rings alone", listOf("Iceland"), n.state.value.follows.filterNot { it.quiet }.map { it.words })
+        n.ring("Chess", true); n.ring("Iceland", false)
+        assertEquals(listOf("Chess"), n.state.value.follows.filterNot { it.quiet }.map { it.words })
+        n.visit("nothing that is followed")
+        assertEquals(3, n.state.value.follows.size)
+    }
+
     @Test fun addsFeedsOnlyWhereThereIsOne() = runTest {
         val n = news()
         assertEquals("bbc", n.addFeed("https://feeds.bbci.co.uk/news/rss.xml").getOrThrow().id)
