@@ -35,6 +35,8 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -260,6 +262,59 @@ class ScreensTest {
         lead().performTouchInput { longClick() }
         compose.waitForIdle()
         shot("phone_menu")
+        compose.onNodeWithText("Hide stories about…").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun hidingASubject() {
+        start()
+        compose.runOnUiThread { app.hide("Iceland volcano") }
+        untilShown("Stories about Iceland volcano are hidden")
+        compose.onNodeWithText("Iceland volcano erupts near Grindavik as thousands leave their homes").assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        lead().assertExists()
+        compose.runOnUiThread { app.hide("Iceland volcano"); app.mute("NPR"); opening.value = Opening(screen = "hidden") }
+        compose.waitForIdle()
+        shot("phone_hidden")
+        compose.onAllNodesWithText("Show again").onFirst().performClick()
+        compose.waitForIdle()
+        assertTrue(app.news.state.value.hidden.isEmpty())
+    }
+
+    /** What is in the dialog. A text field in a dialog itself never comes to rest under Robolectric, so that part is for the emulator. */
+    @Test fun choosingWordsToHide() {
+        val words = mutableStateOf("")
+        compose.setContent { NewsTheme(still) { androidx.compose.material3.Surface(Modifier.padding(24.dp)) { com.l0gic0l.materialnews.ui.feed.HiddenWords(words.value, "Iceland volcano erupts near Grindavik as thousands leave their homes", { words.value = it }) {} } } }
+        for (w in listOf("Iceland", "volcano", "erupts", "erupts")) compose.onNode(hasText(w) and hasClickAction() and hasSetTextAction().not()).performClick()
+        assertEquals("Iceland volcano", words.value)
+        compose.onNodeWithText("Only stories that have all of these words").assertIsDisplayed()
+        shot("phone_hide")
+    }
+
+    @Test fun wordsToHideByComeFromTheHeadline() = assertEquals(listOf("Iceland", "Grindavik", "Volcano", "erupts"), com.l0gic0l.materialnews.ui.feed.tellingWords("Volcano erupts in Iceland’s Grindavik"))
+
+    @Test fun aPictureStaysInItsFrame() {
+        val frame = androidx.compose.ui.geometry.Size(400f, 800f)
+        assertEquals(0f, com.l0gic0l.materialnews.ui.read.held(Offset(50f, -50f), 1f, frame).getDistance(), 0f)
+        assertEquals(Offset(200f, -50f), com.l0gic0l.materialnews.ui.read.held(Offset(900f, -50f), 2f, frame))
+    }
+
+    @Test fun aStoryGoesOnWhereItWasLeft() {
+        web.pages = { com.l0gic0l.materialnews.Fixtures.PAGE.replace("<h2>", (1..12).joinToString("") { "<p>Part $it of the night went by like the one before, with the ground shaking every few minutes and the lights of the trucks on the road out of town.</p>" } + "<h2>") }
+        start()
+        lead().performClick()
+        untilShown("Lava reached the harbor road early on Saturday, after")
+        compose.onNodeWithTag("reader").performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f, durationMillis = 600) }
+        compose.waitForIdle()
+        back()
+        val place = app.news.place(app.news.state.value.history.first().story)
+        assertTrue("$place", place >= 2)
+        lead().performClick()
+        untilShown("Back where you stopped")
+        shot("phone_reader_again")
+        compose.onNodeWithText("min read", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("From the top").performClick()
+        untilShown("min read")
     }
 
     @Test fun searching() {

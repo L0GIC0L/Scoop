@@ -128,6 +128,35 @@ class NewsTest {
         assertNull(n.status.value.problem)
     }
 
+    @Test fun hiddenWordsHideStoriesButNotFromWhoAsks() = runTest {
+        val n = news()
+        n.refresh()
+        fun shown() = n.edition.value.let { e -> (e.all + e.briefing + e.forYou).flatMap { it.stories }.map { it.title } }
+        assertFalse("nearly every story has it", n.hide("the"))
+        assertTrue(n.hide("  Iceland   volcanoes ")); n.hide("iceland volcanoes")
+        assertEquals(listOf("Iceland volcanoes"), n.state.value.hidden)
+        n.hide("gifts goalkeeper")
+        n.sort()
+        assertTrue(shown().none { "volcano" in it.lowercase() })
+        assertTrue("all of the words have to be there", shown().any { "gifts" in it }); assertTrue(shown().any { "goalkeeper" in it })
+        n.search("Iceland volcano")
+        assertTrue(n.about("Iceland volcano").isNotEmpty())
+        assertTrue(n.about("Grindavik").flatMap { it.stories }.none { "volcano" in it.title.lowercase() })
+        n.unhide("Iceland volcanoes"); n.sort()
+        assertTrue(shown().any { "volcano" in it.lowercase() })
+    }
+
+    @Test fun aStoryIsLeftSomewhereAndFoundThereAgain() = runTest {
+        val n = news()
+        val s = Fixtures.stories.first()
+        n.leave(s, 5); assertEquals("it was never opened", 0, n.place(s))
+        n.open(s); n.leave(s, 5); n.finish(s)
+        n.open(Fixtures.stories.last()); n.open(s)
+        assertEquals(5, n.place(s))
+        assertTrue("opened again it is still read", n.state.value.history.first().finished)
+        assertEquals(2, n.state.value.history.size)
+    }
+
     @Test fun errorsInWords() {
         assertEquals("The site answered with error 403", News.words(WebError(403)))
         assertEquals("No connection", News.words(UnknownHostException()))

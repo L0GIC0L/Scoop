@@ -142,6 +142,8 @@ import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.FollowingScreen
 import com.l0gic0l.materialnews.ui.feed.ForYouScreen
 import com.l0gic0l.materialnews.ui.feed.HeadlinesScreen
+import com.l0gic0l.materialnews.ui.feed.HiddenScreen
+import com.l0gic0l.materialnews.ui.feed.HideDialog
 import com.l0gic0l.materialnews.ui.feed.SavedScreen
 import com.l0gic0l.materialnews.ui.feed.SearchScreen
 import com.l0gic0l.materialnews.ui.feed.SourceScreen
@@ -225,6 +227,8 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     var last by remember { mutableStateOf<Story?>(null) }
     SideEffect { reading?.let { last = it } }
     var asked by remember { mutableStateOf<Asked?>(null) }
+    // The story whose words are to choose from, for stories never to be shown.
+    var hiding by remember { mutableStateOf<Story?>(null) }
     // Beside each other, what was opened last goes first on back: a page that was opened since the story was, and then the story.
     val openedOn = remember(reading?.url) { here?.id }
     val later = here != null && here.id != openedOn && route !in TABS
@@ -243,7 +247,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
         spot = s
         nav.toTab(s.route, again, afresh)
     }
-    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }) }
+    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }, { show("hidden") }) }
     val cover = { c: Cluster -> app.cover(c); show("coverage") }
     val stories = StoryActions(::read, { s, c -> asked = Asked(s, c) }, app::save, cover)
 
@@ -254,7 +258,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
             val known = app.news.edition.value.all.asSequence().flatMap { it.stories }.plus(app.news.state.value.saved).firstOrNull { it.url == url }
             read(known ?: Story(url, "", Links.host(url), at = app.clock()))
         }
-        when (o.screen) { "search" -> show("search"); null -> {}; else -> Spot.entries.firstOrNull { it.route == o.screen }?.let { open(it, afresh = true) } }
+        when (o.screen) { "search", "hidden" -> show(o.screen); null -> {}; else -> Spot.entries.firstOrNull { it.route == o.screen }?.let { open(it, afresh = true) } }
     }
     LaunchedEffect(Unit) { for (m in app.messages.produceIn(this)) launch { if (messages.tell(m.text, m.action)) m.then() } }
     val owner = LocalLifecycleOwner.current
@@ -297,6 +301,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                                 screen("topic/{words}", motion) { e -> TopicScreen(app, e.arguments?.getString("words").orEmpty()) { if (e.resumed) nav.popBackStack() } }
                                 screen("source/{id}", motion) { e -> SourceScreen(app, e.arguments?.getString("id").orEmpty()) { if (e.resumed) nav.popBackStack() } }
                                 screen("sources", motion) { e -> SourcesScreen(app, go) { if (e.resumed) nav.popBackStack() } }
+                                screen("hidden", motion) { e -> HiddenScreen(app) { if (e.resumed) nav.popBackStack() } }
                                 screen("coverage", motion) { e -> CoverageScreen(app) { if (e.resumed) nav.popBackStack() } }
                                 screen("settings", motion) { e -> SettingsScreen(app, visible, messages, { if (e.resumed) nav.popBackStack() }, go) { id -> if (e.resumed) nav.navigate("settings/$id") } }
                                 screen("settings/{id}", motion) { e -> SettingsPageScreen(app, e.arguments?.getString("id").orEmpty(), messages, go) { if (e.resumed) nav.popBackStack() } }
@@ -320,7 +325,8 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                 SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (rail || reading != null && !pair) 0.dp else BAR).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
             }
         }
-        asked?.let { a -> StoryMenu(app, a.story, a.cluster, go.source, cover) { asked = null } }
+        asked?.let { a -> StoryMenu(app, a.story, a.cluster, go.source, cover, { hiding = it }) { asked = null } }
+        hiding?.let { s -> HideDialog(s.title, { hiding = null }) { hiding = null; app.hide(it) } }
     }
 }
 

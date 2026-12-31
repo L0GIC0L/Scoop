@@ -72,5 +72,12 @@ class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val brie
         say("$name is hidden", "Undo") { news.mute(name, false); sort() }
     }
 
+    fun hide(words: String) {
+        val before = news.state.value.hidden
+        if (!news.hide(words)) return say("Those words are in nearly every story")
+        sort()
+        say("Stories about ${words.trim()} are hidden", "Undo") { news.update { copy(hidden = before) }; sort() }
+    }
+
     override fun onCleared() = speaker.close()
 }

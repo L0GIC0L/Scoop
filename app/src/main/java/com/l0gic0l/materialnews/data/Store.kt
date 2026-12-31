@@ -16,7 +16,7 @@ data class Follow(val words: String, val place: Boolean = false)
 
 /** A story that was opened, and when. */
 @Serializable
-data class Opened(val story: Story, val at: Long, /** Read to its end. */ val finished: Boolean = false)
+data class Opened(val story: Story, val at: Long, /** Read to its end. */ val finished: Boolean = false, /** How many paragraphs down it was left, or 0. */ val place: Int = 0)
 
 /** Everything the person set up and did. */
 @Serializable
@@ -31,6 +31,8 @@ data class AppState(
     val switched: Map<String, Boolean> = emptyMap(),
     /** Publishers never to be shown, by name, wherever their stories come from. */
     val muted: Set<String> = emptySet(),
+    /** Stories with these words are never shown. Each entry can have several, all of which a story must have. */
+    val hidden: List<String> = emptyList(),
     val own: List<Source> = emptyList(),
     /** The newest first. */
     val saved: List<Story> = emptyList(),

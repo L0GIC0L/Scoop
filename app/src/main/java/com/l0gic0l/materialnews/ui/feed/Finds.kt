@@ -2,9 +2,6 @@
 
 package com.l0gic0l.materialnews.ui.feed
 
-import com.l0gic0l.materialnews.ui.expressive.PopIcon
-import com.l0gic0l.materialnews.news.Fetched
-import com.l0gic0l.materialnews.news.Edition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,10 +43,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.l0gic0l.materialnews.news.Cluster
+import com.l0gic0l.materialnews.news.Edition
+import com.l0gic0l.materialnews.news.Fetched
+import com.l0gic0l.materialnews.news.Taste
 import com.l0gic0l.materialnews.ui.Model
 import com.l0gic0l.materialnews.ui.components.PageScaffold
 import com.l0gic0l.materialnews.ui.components.SearchBar
 import com.l0gic0l.materialnews.ui.components.UnderBars
+import com.l0gic0l.materialnews.ui.expressive.PopIcon
 import com.l0gic0l.materialnews.ui.expressive.SectionTitle
 import com.l0gic0l.materialnews.ui.expressive.Stack
 import com.l0gic0l.materialnews.ui.story.SourceMark
@@ -187,8 +188,8 @@ fun CoverageScreen(app: Model, onBack: () -> Unit) {
     LaunchedEffect(words) { busy = true; app.news.search(words); busy = false }
     val more = remember(cluster, found) {
         val here = cluster.stories.map { it.url }.toSet()
-        val muted = app.news.state.value.muted
-        found[words.lowercase()]?.stories.orEmpty().filter { it.url !in here && it.source !in muted }.distinctBy { it.source }.take(20)
+        val unwanted = Taste.unwanted(app.news.state.value, cluster.lead.title)
+        found[words.lowercase()]?.stories.orEmpty().filter { it.url !in here && !unwanted(it) }.distinctBy { it.source }.take(20)
     }
     PageScaffold("Full coverage", onBack, subtitle = "${cluster.sources + more.size} publishers") { m ->
         CardGrid(m) {

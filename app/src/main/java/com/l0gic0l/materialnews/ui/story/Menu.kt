@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Layers
@@ -48,7 +49,7 @@ private class Choice(val label: String, val icon: ImageVector, val act: () -> Un
 
 /** Everything that can be done with a story. */
 @Composable
-fun StoryMenu(app: Model, story: Story, cluster: Cluster?, onSource: (String) -> Unit, onCover: (Cluster) -> Unit, onClose: () -> Unit) {
+fun StoryMenu(app: Model, story: Story, cluster: Cluster?, onSource: (String) -> Unit, onCover: (Cluster) -> Unit, onHide: (Story) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val browser = LocalUriHandler.current
     val saved = story.url in LocalMarks.current.saved
@@ -63,6 +64,7 @@ fun StoryMenu(app: Model, story: Story, cluster: Cluster?, onSource: (String) ->
                 Choice("More stories like this", Icons.Rounded.ThumbUp) { app.like(story, true) },
                 Choice("Fewer stories like this", Icons.Rounded.ThumbDown) { app.like(story, false) },
                 story.sourceId?.let { id -> Choice("Go to ${story.source}", Icons.Rounded.Newspaper) { onSource(id) } },
+                Choice("Hide stories about…", Icons.Rounded.Block) { onHide(story) },
                 Choice("Hide all stories from ${story.source}", Icons.Rounded.VisibilityOff) { app.mute(story.source) },
                 Choice("Open in browser", Icons.Rounded.OpenInBrowser) { runCatching { browser.openUri(story.url) }.onFailure { app.say("No app can open this") } },
             )

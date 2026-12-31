@@ -44,6 +44,18 @@ object Taste {
         return (best("t:").mapNotNull { name -> Topic.entries.firstOrNull { it.name == name }?.label } + best("s:")).take(most)
     }
 
+    /**
+     * Tells which stories the person never wants to see: those of publishers that are hidden, and those about hidden words.
+     * Who asks for some [words] gets them, also when they are hidden otherwise.
+     */
+    fun unwanted(state: AppState, words: String = ""): (Story) -> Boolean {
+        val asked = Grouping.words(words).toSet()
+        val hidden = state.hidden.map { Grouping.words(it) }.filter { it.isNotEmpty() && !asked.containsAll(it) }
+        return { story ->
+            story.source in state.muted || hidden.isNotEmpty() && (Grouping.words(story.title).toSet() + Grouping.words(story.summary)).let { all -> hidden.any { all.containsAll(it) } }
+        }
+    }
+
     /** Whether [story] is about what is followed. */
     fun matches(story: Story, follow: Follow): Boolean = matcher(follow)(story)
 
