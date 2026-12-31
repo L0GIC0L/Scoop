@@ -38,6 +38,8 @@ class Background(private val context: Context, private val news: News, private v
         blocker.update(clock().toEpochSecond())
         news.download(s.prefs.offline)
         tell()
+        // What is not done by then is done the next time.
+        withTimeoutOrNull(PATIENCE / 2) { briefer.weekly() }
         Widgets.refresh(context)
         return news.status.value.problem == null
     }

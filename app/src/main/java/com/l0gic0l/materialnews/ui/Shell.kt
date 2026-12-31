@@ -270,7 +270,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     }
     LaunchedEffect(Unit) { for (m in app.messages.produceIn(this)) launch { if (messages.tell(m.text, m.action)) m.then() } }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(app, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { app.news.refresh(); app.briefer.daily(); delay(15 * 60_000L) } } }
+    LaunchedEffect(app, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { app.news.refresh(); app.briefer.daily(); app.briefer.weekly(); delay(15 * 60_000L) } } }
 
     // Only a phone held sideways has the places at its side.
     val rail = room == Room.RAIL

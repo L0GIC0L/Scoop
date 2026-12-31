@@ -46,6 +46,7 @@ import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.news.Edition
 import com.l0gic0l.materialnews.news.Fetched
 import com.l0gic0l.materialnews.news.Taste
+import com.l0gic0l.materialnews.ui.story.LocalNow
 import com.l0gic0l.materialnews.ui.Model
 import com.l0gic0l.materialnews.ui.components.PageScaffold
 import com.l0gic0l.materialnews.ui.components.SearchBar
@@ -148,11 +149,22 @@ fun TopicScreen(app: Model, words: String, onBack: () -> Unit) {
     val since = rememberSaveable(words) { app.news.state.value.follows.firstOrNull { it.words.equals(words, true) }?.seen ?: 0 }
     LaunchedEffect(words) { app.news.visit(words) }
     val new = clusters.since(since)
+    val state by app.news.state.collectAsStateWithLifecycle()
+    val digest by app.briefer.digest.collectAsStateWithLifecycle()
+    // A note that is older than its week says nothing about this one.
+    val week = digest.week(words)?.takeIf { state.prefs.written && it.notes.isNotEmpty() && LocalNow.current - it.at < 9 * 24 * 3600 }
     PageScaffold(words, onBack, subtitle = if (new > 0) "$new new since your last visit" else null) { m ->
         Refreshing(busy, { look(0) }, m) {
             if (known != null && clusters.isEmpty() && !busy) Empty("Nothing found", problem ?: "There is nothing new about this.", Icons.Rounded.SearchOff, action = "Try again") { look(0) }
             else CardGrid {
                 across("follow") { FollowButton(app, words) }
+                if (week != null) across("week") {
+                    Column {
+                        SectionTitle("What the week brought", Modifier.padding(bottom = 8.dp))
+                        Stack(week.notes) { n, shape -> StoryRow(n.story, shape, clusters.firstOrNull { c -> c.stories.any { it.url == n.story.url } }, told = n.text) }
+                        ToldBy(digest.by)
+                    }
+                }
                 cards(clusters, firstLarge = true)
             }
         }

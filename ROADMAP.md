@@ -4,15 +4,14 @@ Small releases, one idea each. The order can change. What is done is in the [rel
 
 ## Now
 
-- **1.5: Follow with more care.** New since the last visit on each topic, notifications on or off for each, and topics put in order by hand.
+- **1.6: What the followed topics brought.** With [Tritomite](https://github.com/L0GIC0L/Tritomite), a few sentences a week on each topic, by the same rules as the briefing: names and numbers that are not in the reports are thrown out.
 
 ## Next
 
-- **1.6: What the followed topics brought.** With [Tritomite](https://github.com/L0GIC0L/Tritomite), a few sentences a week on each topic, by the same rules as the briefing: names and numbers that are not in the reports are thrown out.
+- **1.7: Find it again.** Searching the text of what was saved and read.
 
 ## Later
 
-- Searching the text of what was saved and read.
 - Briefings of the last days to look back at.
 - Shared folders for saved stories, such as "Recipes" or "Work".
 - News in other languages, with publishers from more countries.

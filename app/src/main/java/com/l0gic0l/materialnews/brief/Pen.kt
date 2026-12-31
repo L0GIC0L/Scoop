@@ -22,8 +22,8 @@ interface Pen {
     /** Looks whether there is a model now. */
     suspend fun look(): There
 
-    /** What the model answers, in no more than [most] tokens. Fails with an [IOException] that says why. */
-    suspend fun ask(system: String, prompt: String, most: Int): String
+    /** What the model answers, in no more than [most] tokens. With [later] nobody is waiting, so all others go first. Fails with an [IOException] that says why. */
+    suspend fun ask(system: String, prompt: String, most: Int, later: Boolean = false): String
 
     /** Lets the model leave the memory. */
     suspend fun rest()
@@ -43,8 +43,8 @@ class TritomitePen(context: Context) : Pen {
 
     override suspend fun look(): There = line.refresh().there().also { now.value = it }
 
-    override suspend fun ask(system: String, prompt: String, most: Int): String =
-        line.work(Jobs.WRITE, Bundle().apply { putString(Jobs.SYSTEM, system); putString(Jobs.PROMPT, prompt); putDouble(Jobs.TEMPERATURE, 0.1); putInt(Jobs.MOST, most) }).getString(Jobs.TEXT).orEmpty()
+    override suspend fun ask(system: String, prompt: String, most: Int, later: Boolean): String =
+        line.work(Jobs.WRITE, Bundle().apply { putString(Jobs.SYSTEM, system); putString(Jobs.PROMPT, prompt); putDouble(Jobs.TEMPERATURE, 0.1); putInt(Jobs.MOST, most); putBoolean(Jobs.LATER, later) }).getString(Jobs.TEXT).orEmpty()
 
     override suspend fun rest() = line.rest()
 

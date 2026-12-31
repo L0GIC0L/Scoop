@@ -1,9 +1,12 @@
 package com.l0gic0l.materialnews.brief
 
+import com.l0gic0l.materialnews.data.Follow
 import com.l0gic0l.materialnews.data.Store
 import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.news.Grouping
 import com.l0gic0l.materialnews.news.News
+import com.l0gic0l.materialnews.news.Story
+import com.l0gic0l.materialnews.news.Taste
 import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.news.attempt
 import com.l0gic0l.materialnews.reader.BlockKind
@@ -30,7 +33,14 @@ data class Told(val urls: List<String>, val text: String, val at: Long)
 @Serializable
 data class Judged(val a: String, val b: String, val same: Boolean, val at: Long)
 
-/** What a language model made of the biggest stories. */
+/** What a week brought about something that is followed by its [words]: the biggest events, each with one of its stories. */
+@Serializable
+data class Week(val words: String, val at: Long, val notes: List<Note>)
+
+@Serializable
+data class Note(val story: Story, val text: String)
+
+/** What a language model made of the biggest stories, and of the topics that are followed. */
 @Serializable
 data class Digest(
     /** The last day it was finished on, counted from 1970. */
@@ -41,7 +51,11 @@ data class Digest(
     val by: String? = null,
     val told: List<Told> = emptyList(),
     val judged: List<Judged> = emptyList(),
+    val weeks: List<Week> = emptyList(),
 ) {
+    /** The last week of what is followed as [words]. */
+    fun week(words: String): Week? = weeks.firstOrNull { it.words.equals(words.trim(), true) }
+
     private fun of(cluster: Cluster): Told? = told.filter { t -> cluster.stories.any { it.url in t.urls } }.maxByOrNull { it.at }
 
     /** What was written about [cluster]. */
@@ -78,10 +92,53 @@ class Briefer(
     suspend fun daily() { opened.await(); if (_digest.value.day != today()) forNotice() }
 
     /** Writes what is missing, unless it is switched off or went wrong a short while ago: loading a model again and again would only cost battery. */
-    suspend fun forNotice() { opened.await(); if (news.state.value.prefs.written && clock() - _digest.value.failed > PAUSE) write() }
+    suspend fun forNotice() { opened.await(); if (news.state.value.prefs.written && clock() - _digest.value.failed > PAUSE) write(later = true) }
 
-    /** Writes about each of the biggest stories that has nothing yet. The message says what went wrong. */
-    suspend fun write(): String? = turn.withLock {
+    /** Writes about the topics that are followed, each once a week. One that has nothing to write about is looked at again the next day. */
+    suspend fun weekly() {
+        opened.await()
+        if (!news.state.value.prefs.written || clock() - _digest.value.failed <= PAUSE) return
+        turn.withLock {
+            val follows = news.state.value.follows.map { it.words }
+            val due = follows.filter { w -> _digest.value.week(w)?.let { clock() - it.at >= if (it.notes.isEmpty()) DAY else 7 * DAY } ?: true }
+            if (due.isEmpty() || pen.look() != There.READY) return
+            try {
+                for (words in due) {
+                    val notes = notes(words)
+                    keep { copy(weeks = weeks.filter { w -> !w.words.equals(words, true) && follows.any { it.equals(w.words, true) } } + Week(words, clock(), notes), by = pen.name) }
+                }
+            } catch (_: IOException) {
+                keep { copy(failed = clock()) }
+            } finally {
+                withContext(NonCancellable) { pen.rest() }
+            }
+        }
+    }
+
+    private suspend fun notes(words: String): List<Note> {
+        news.search(words, every = 6 * 3600)
+        val about = Taste.matcher(Follow(words))
+        // A search also finds what only touches the topic. What many write about comes first.
+        val biggest = news.about(words).filter { c -> clock() - c.newest < 7 * DAY && c.stories.any(about) }.sortedWith(compareByDescending<Cluster> { it.sources }.thenByDescending { it.newest })
+        val out = ArrayList<Note>()
+        for (c in biggest.take(MOST_TRIES)) {
+            val text = _digest.value.about(c)?.text ?: sumUp(c, later = true) ?: continue
+            // Two reports of one event that were not put together would tell it twice.
+            if (out.any { alike(it.text, text) }) continue
+            out += Note(c.lead, text)
+            if (out.size == MOST_NOTES) break
+        }
+        return out
+    }
+
+    private fun alike(a: String, b: String): Boolean {
+        val x = Grouping.words(a).toSet()
+        val y = Grouping.words(b).toSet()
+        return x.count { it in y } * 2 > minOf(x.size, y.size)
+    }
+
+    /** Writes about each of the biggest stories that has nothing yet. The message says what went wrong. With [later] nobody waits for it. */
+    suspend fun write(later: Boolean = false): String? = turn.withLock {
         opened.await()
         if (news.edition.value.briefing.isEmpty()) return@withLock null
         when (pen.look()) { There.NO_APP -> return@withLock "Tritomite is not installed"; There.NO_MODEL -> return@withLock "Tritomite has no language model yet"; There.READY -> {} }
@@ -89,13 +146,13 @@ class Briefer(
         try {
             val since = clock() - KEPT
             keep { copy(told = told.filter { it.at > since }, judged = judged.filter { it.at > since }) }
-            sortOut()
+            sortOut(later)
             // One after the other, as what is among the biggest can change meanwhile.
             val done = HashSet<String>()
             while (true) {
                 val next = news.edition.value.briefing.firstOrNull { c -> _digest.value.wants(c, clock()) && c.stories.none { it.url in done } } ?: break
                 done += next.stories.map { it.url }
-                val text = sumUp(next)
+                val text = sumUp(next, later)
                 keep { copy(told = told.filter { t -> t.urls.none { u -> next.stories.any { it.url == u } } } + Told(next.stories.map { it.url }, text.orEmpty(), clock())) }
             }
             keep { copy(day = today(), failed = 0, by = pen.name) }
@@ -110,20 +167,20 @@ class Briefer(
     }
 
     /** Asks about the big stories that are a little alike whether they are about one event, so that it is not told twice. */
-    private suspend fun sortOut() {
+    private suspend fun sortOut(later: Boolean) {
         val edition = news.edition.value
         val top = (edition.briefing + edition.topics[Topic.TOP].orEmpty()).distinctBy { it.id }.take(12)
         val known = _digest.value.judged
         fun Cluster.has(url: String) = stories.any { it.url == url }
         val open = withContext(Dispatchers.Default) { Grouping.doubtful(top, edition.all) }.filter { (a, b) -> known.none { a.has(it.a) && b.has(it.b) || a.has(it.b) && b.has(it.a) } }.take(MOST_PAIRS)
         for ((a, b) in open) {
-            val same = Prompts.yes(pen.ask(Prompts.JUDGE, Prompts.same(a, b), 8))
+            val same = Prompts.yes(pen.ask(Prompts.JUDGE, Prompts.same(a, b), 8, later))
             keep { copy(judged = judged + Judged(a.lead.url, b.lead.url, same, clock())) }
         }
         news.join(pairs())
     }
 
-    private suspend fun sumUp(cluster: Cluster): String? {
+    private suspend fun sumUp(cluster: Cluster, later: Boolean): String? {
         // The first page that can be read. What the feeds say is often a single line.
         val article = cluster.stories.take(3).firstNotNullOfOrNull { s ->
             attempt { news.article(s) }.getOrNull()?.takeIf { it.words >= 80 }?.blocks?.filter { it.kind == BlockKind.TEXT || it.kind == BlockKind.ITEM || it.kind == BlockKind.QUOTE }?.joinToString("\n") { it.text }
@@ -131,7 +188,7 @@ class Briefer(
         val reports = Prompts.reports(cluster, article)
         // With no more than a headline to go by, a model would fill in the rest by itself.
         if (article == null && cluster.stories.sumOf { it.summary.length } < 120) return null
-        return Checked.text(pen.ask(Prompts.WRITER, Prompts.sumUp(reports), 140), reports)
+        return Checked.text(pen.ask(Prompts.WRITER, Prompts.sumUp(reports), 140, later), reports)
     }
 
     private companion object {
@@ -139,6 +196,9 @@ class Briefer(
         const val PAUSE = 3 * 3600
         const val KEPT = 5 * 24 * 3600
         const val MOST_PAIRS = 8
+        const val DAY = 24 * 3600
+        const val MOST_NOTES = 3
+        const val MOST_TRIES = 6
     }
 }
 

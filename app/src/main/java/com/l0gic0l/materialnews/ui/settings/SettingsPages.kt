@@ -234,7 +234,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                     switch("Summaries", "The first words of the story on large cards", Icons.Rounded.ShortText, p.summaries) { copy(summaries = it) }
                 },
                 group("Written briefing") {
-                    switch("Sum up the biggest stories", "Two sentences for each, once a day, with stories about the same event put together", Icons.Rounded.AutoAwesome, p.written, enabled = there == There.READY) { copy(written = it) }
+                    switch("Sum up the news", "The biggest stories once a day, and once a week what the topics you follow brought", Icons.Rounded.AutoAwesome, p.written, enabled = there == There.READY) { copy(written = it) }
                     when (there) {
                         There.NO_APP -> action("Get Tritomite", "It keeps the language model for this, once for all your apps. The model works on the phone, so nothing you read is sent anywhere.", Icons.Rounded.FileDownload, act.tritomite)
                         There.NO_MODEL -> action("Get the language model", "In Tritomite, 2.6 GB. It works on the phone, so nothing you read is sent anywhere.", Icons.Rounded.FileDownload, act.tritomite)

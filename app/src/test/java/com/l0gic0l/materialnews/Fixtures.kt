@@ -95,10 +95,12 @@ class FakePen(var state: There = There.READY) : Pen {
     override val there = MutableStateFlow(state)
     override val name = "Gemma 4 E2B"
     val asked = ConcurrentLinkedQueue<String>()
+    /** Whether somebody waited, for each question. */
+    val waits = ConcurrentLinkedQueue<Boolean>()
     var rests = 0
     var answer: suspend (String) -> String = { p -> if ("Are A and B" in p) "NO" else said(p) }
     override suspend fun look() = state.also { there.value = it }
-    override suspend fun ask(system: String, prompt: String, most: Int): String { asked += prompt; return answer(prompt) }
+    override suspend fun ask(system: String, prompt: String, most: Int, later: Boolean): String { asked += prompt; waits += !later; return answer(prompt) }
     override suspend fun rest() { rests++ }
     override fun opening() = Intent()
 

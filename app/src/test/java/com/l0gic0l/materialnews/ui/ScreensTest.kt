@@ -585,6 +585,16 @@ class ScreensTest {
         shot("fold_briefing")
     }
 
+    @Test fun whatTheWeekBrought() {
+        pen.state = There.READY
+        start()
+        compose.waitUntil(20_000) { app.briefer.digest.value.week("Iceland volcano") != null }
+        go("Following")
+        compose.onAllNodesWithText("More").onFirst().performClick()
+        untilShown("What the week brought"); shot("phone_topic_week")
+        compose.onNodeWithText("Summed up on this phone by Gemma 4 E2B", substring = true).assertExists()
+    }
+
     @Test fun aModelThatFailsIsAskedAgainByHand() {
         pen.state = There.READY
         pen.answer = { throw IOException("Tritomite stopped") }

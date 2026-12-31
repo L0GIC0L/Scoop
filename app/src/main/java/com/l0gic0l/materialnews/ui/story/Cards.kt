@@ -254,6 +254,8 @@ fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Mod
     val press = remember { MutableInteractionSource() }
     Surface(modifier.fillMaxWidth().pressScale(press, 0.985f), shape = shape, color = cardColor(story)) {
         Column {
+            // The text stands below the headline.
+            val start = if (number != null) 58.dp else 14.dp
             Column(Modifier.opens(story, cluster, press)) {
                 Row(Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (number != null) Number(number)
@@ -263,9 +265,9 @@ fun StoryRow(story: Story, shape: Shape, cluster: Cluster? = null, modifier: Mod
                     }
                     if (hasPicture()) StoryPicture(story, Modifier.size(64.dp), corner(14.dp))
                 }
-                ToldText(told, start = 58.dp)
+                ToldText(told, start)
             }
-            if (told != null && cluster != null && cluster.sources > 1) Box(Modifier.padding(start = 58.dp, bottom = 12.dp)) { CoverageButton(cluster) }
+            if (told != null && cluster != null && cluster.sources > 1) Box(Modifier.padding(start = start, bottom = 12.dp)) { CoverageButton(cluster) }
         }
     }
 }
