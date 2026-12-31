@@ -63,6 +63,8 @@ data class UiPrefs(
     val summaries: Boolean = true,
     /** Leaves out of For you what was read. */
     val hideRead: Boolean = false,
+    /** Has the language model in Tritomite, if there is one, sum up the biggest stories once a day. */
+    val written: Boolean = true,
 
     // Reading
     val openIn: OpenIn = OpenIn.READER,

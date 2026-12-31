@@ -18,6 +18,7 @@ The pictures are from the screen tests, so the headlines in them are made up.
 ## News
 
 - **For you**: the five biggest stories, news from your town, a shelf of science and technology, and picks that learn from what you open, read to the end, like and dislike. Every section gets its room, so a day full of politics does not push out the rest.
+- **Your briefing in sentences**: if [Tritomite](https://github.com/L0GIC0L/Tritomite) with its language model is on the phone, it sums up each of the biggest stories in about two sentences once a day, and puts stories about the same event together. Names and numbers that are not in the reports are thrown out. It all happens on the phone. Without Tritomite the briefing is headlines alone.
 - **Headlines**: top stories, U.S., world, business, technology, Linux, science, health, sports and entertainment.
 - **Full coverage**: stories about the same thing are put together, and one touch shows all publishers' versions.
 - **Following**: topics, places and publishers of your choice. **Saved**: read later without a connection, and a history.
@@ -42,7 +43,8 @@ notifications: a daily briefing, big news, and what you follow. Each is off unti
 ## Privacy
 
 The app asks the publishers for their feeds, pages and pictures, Bing News (or Google News, if that has nothing) for what
-you search or follow, and easylist.to for the filter lists. Nobody else. What it learns about your taste stays on the phone.
+you search or follow, and easylist.to for the filter lists. Nobody else. What it learns about your taste stays on the phone. So does what the language model in Tritomite reads and writes; for
+the briefing, Scoop fetches the articles behind the biggest stories, as it does when you open them.
 
 ## Building
 
@@ -54,7 +56,7 @@ JDK 21 and the Android SDK (platform 37.1) are all it takes.
 ```
 
 The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without `-PdebugSigned`
-it is left unsigned. `scripts/feeds.py` asks every feed of the catalog whether it still answers, and `scripts/filters.py`
+it is left unsigned. `-PidSuffix=.test` makes a copy that installs beside the released one; it finds the test build of Tritomite if the same debug key signed both. `scripts/feeds.py` asks every feed of the catalog whether it still answers, and `scripts/filters.py`
 renews the lists that come with the app.
 
 To release, raise `versionCode` and `versionName` in `app/build.gradle.kts` and write what is new to
@@ -64,4 +66,4 @@ signs and publishes it. It needs the signing key in Base64 as the secret `RELEAS
 ## License
 
 [GNU General Public License 3](LICENSE). The look, the motion and the settings come from
-[Material Radar](https://github.com/L0GIC0L/material-radar), and the way pages go back from [FileFold](https://github.com/L0GIC0L/filefold). EasyList and EasyPrivacy are © their authors, under GPL 3 or CC BY-SA 3.0.
+[Material Radar](https://github.com/L0GIC0L/material-radar), and the way pages go back from [FileFold](https://github.com/L0GIC0L/filefold). The folder `tritomite` is a copy of `client` from [Tritomite](https://github.com/L0GIC0L/Tritomite). EasyList and EasyPrivacy are © their authors, under GPL 3 or CC BY-SA 3.0.

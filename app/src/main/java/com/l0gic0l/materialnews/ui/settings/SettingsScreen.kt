@@ -295,6 +295,9 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     val notify = rememberNotify(messages)
+    val there by app.briefer.pen.there.collectAsStateWithLifecycle()
+    // Someone may come back from Tritomite with a model.
+    LifecycleResumeEffect(app) { val look = scope.launch { app.briefer.pen.look() }; onPauseOrDispose { look.cancel() } }
     val actions = SettingsActions(
         change = app::prefs,
         reset = { asking = true },
@@ -307,11 +310,12 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
         browse = { url -> runCatching { browser.openUri(url) }.onFailure { app.say("No app can open $url") } },
         sounds = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         sample = {
-            val notice = Notices.briefing(app.news.edition.value)
+            val notice = Notices.briefing(app.news.edition.value, app.briefer.digest.value)
             if (notice == null) app.say("There is no news to tell yet") else Notifier(context).show(notice)
         },
         widget = { if (!Widgets.offer(context)) app.say("Hold an empty spot on your home screen and pick “Widgets”") },
         sources = go.sources,
+        tritomite = { runCatching { context.startActivity(app.briefer.pen.opening()) }.onFailure { app.say("No app can open that page") } },
         lists = { scope.launch { messages.tell(if (app.blocker.update(app.clock(), force = true)) "The filter lists are up to date" else "Could not fetch the filter lists") } },
         forget = {
             val before = app.news.state.value.taste
@@ -320,7 +324,7 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
             app.say("What the app had learned is gone", "Undo") { app.news.update { copy(taste = before) }; app.sort() }
         },
     )
-    content(settingsPages(state.prefs, actions, h24, version, if (status.at == 0L) "Not yet" else ago(status.at, now), if (lists == 0L) "The ones that came with the app" else "Fetched: ${ago(lists, now)}", Taste.liked(state.taste)))
+    content(settingsPages(state.prefs, actions, h24, version, if (status.at == 0L) "Not yet" else ago(status.at, now), if (lists == 0L) "The ones that came with the app" else "Fetched: ${ago(lists, now)}", Taste.liked(state.taste), there, app.briefer.pen.name))
 
     picking?.let { t -> TimeDialog(t.title, t.of(state.prefs), h24, onClose = { picking = null }) { m -> app.prefs { t.set(this, m) }; picking = null } }
     if (asking) AlertDialog(

@@ -1,5 +1,8 @@
 package com.l0gic0l.materialnews
 
+import android.content.Intent
+import com.l0gic0l.materialnews.brief.Pen
+import com.l0gic0l.materialnews.brief.There
 import com.l0gic0l.materialnews.data.Web
 import com.l0gic0l.materialnews.data.WebError
 import com.l0gic0l.materialnews.news.Catalog
@@ -9,6 +12,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Made-up news for the tests. */
 object Fixtures {
@@ -84,4 +88,25 @@ class FakeWeb : Web {
     }
 
     override suspend fun page(url: String): String { asked += url; down?.let { throw it }; return pages(url) }
+}
+
+/** A language model that answers as it is told to. */
+class FakePen(var state: There = There.READY) : Pen {
+    override val there = MutableStateFlow(state)
+    override val name = "Gemma 4 E2B"
+    val asked = ConcurrentLinkedQueue<String>()
+    var rests = 0
+    var answer: suspend (String) -> String = { p -> if ("Are A and B" in p) "NO" else said(p) }
+    override suspend fun look() = state.also { there.value = it }
+    override suspend fun ask(system: String, prompt: String, most: Int): String { asked += prompt; return answer(prompt) }
+    override suspend fun rest() { rests++ }
+    override fun opening() = Intent()
+
+    companion object {
+        fun said(prompt: String) = when {
+            "volcano" in prompt.substringBefore('\n') -> "More than four thousand people left Grindavik within an hour as lava reached the harbor road. The weather office expects the flow to slow down by Sunday."
+            "gift" in prompt.substringBefore('\n') -> "Shoppers return gifts in record numbers, and shops are charging for returns to keep up with the cost."
+            else -> "Volunteers dried the books by hand after the flood."
+        }
+    }
 }

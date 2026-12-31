@@ -59,9 +59,12 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.test.FakeImageLoaderEngine
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialnews.FakePen
 import com.l0gic0l.materialnews.FakeWeb
 import com.l0gic0l.materialnews.Fixtures
 import com.l0gic0l.materialnews.block.Blocker
+import com.l0gic0l.materialnews.brief.Briefer
+import com.l0gic0l.materialnews.brief.There
 import com.l0gic0l.materialnews.data.AppState
 import com.l0gic0l.materialnews.data.Backdrop
 import com.l0gic0l.materialnews.data.Density
@@ -78,6 +81,8 @@ import com.l0gic0l.materialnews.ui.adaptive.Fold
 import com.l0gic0l.materialnews.ui.story.StoryPicture
 import com.l0gic0l.materialnews.ui.theme.NewsTheme
 import java.io.IOException
+import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -100,6 +105,7 @@ class ScreensTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
     private val web = FakeWeb()
+    private val pen = FakePen(There.NO_APP)
     private lateinit var app: Model
     private val opening = mutableStateOf<Opening?>(null)
     private val still = UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false)
@@ -117,7 +123,7 @@ class ScreensTest {
         val main = Dispatchers.Main.immediate
         val news = News(web, Store(folder.root), scope, main, main) { Fixtures.NOW }
         news.update { state }
-        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext())) { Fixtures.NOW }
+        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext()), Briefer(news, pen, Store(folder.root), scope, main, ZoneOffset.UTC) { Fixtures.NOW }) { Fixtures.NOW }
         opening.value = first
         compose.setContent { Box(size?.let { Modifier.requiredSize(it) } ?: Modifier, contentAlignment = Alignment.TopStart) { Shell(app, opening, fold) } }
         compose.waitUntil(20_000) { !app.news.status.value.loading && (web.down != null || app.news.edition.value.all.isNotEmpty()) }
@@ -461,5 +467,62 @@ class ScreensTest {
         start(first = Opening(story = "https://news.example.com/volcano"))
         untilShown("Lava reached the harbor road early on Saturday, after")
         untilShown("Volcano wakes near Grindavik")
+    }
+
+    @Test fun withoutAModelNothingIsSaidAboutIt() {
+        start()
+        for (words in listOf("Sum up", "Summing up", "Summed up on this phone")) compose.onNodeWithText(words, substring = true).assertDoesNotExist()
+        assertTrue(pen.asked.isEmpty())
+    }
+
+    @Test fun theBriefingIsSummedUp() {
+        pen.state = There.READY
+        val wait = CompletableDeferred<Unit>()
+        pen.answer = { p -> if ("gift" in p.substringBefore('\n')) wait.await(); if ("Are A and B" in p) "NO" else FakePen.said(p) }
+        start()
+        untilShown("More than four thousand people left Grindavik")
+        compose.onNodeWithText("Summing up").assertIsDisplayed()
+        shot("phone_briefing_writing")
+        wait.complete(Unit)
+        untilShown("Summed up on this phone by Gemma 4 E2B")
+        compose.waitUntil(20_000) { !app.briefer.writing.value }
+        compose.onNodeWithText("Summing up").assertDoesNotExist()
+        shot("phone_briefing")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.3f) }
+        shot("phone_briefing_further")
+        compose.runOnUiThread { app.prefs { copy(written = false) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Summed up on this phone", substring = true).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "w841dp-h701dp-xhdpi") fun unfoldedTheBriefingIsSummedUp() {
+        pen.state = There.READY
+        start(used.copy(prefs = still.copy(theme = ThemeMode.DARK)))
+        untilShown("Summed up on this phone by Gemma 4 E2B")
+        shot("fold_briefing")
+    }
+
+    @Test fun aModelThatFailsIsAskedAgainByHand() {
+        pen.state = There.READY
+        pen.answer = { throw IOException("Tritomite stopped") }
+        start()
+        compose.waitUntil(20_000) { app.briefer.digest.value.failed > 0 && !app.briefer.writing.value }
+        lead().assertIsDisplayed()
+        compose.onNodeWithText("Sum up").performClick()
+        untilShown("Tritomite stopped")
+        pen.answer = { p -> if ("Are A and B" in p) "NO" else FakePen.said(p) }
+        compose.onNodeWithText("Sum up").performClick()
+        untilShown("Summed up on this phone")
+    }
+
+    @Test fun settingsLeadToTheModel() {
+        for ((there, words) in listOf(There.NO_APP to "Get Tritomite", There.NO_MODEL to "Get the language model", There.READY to "Writes with Gemma 4 E2B, on this phone")) {
+            pen.state = there
+            if (there == There.NO_APP) { start(); compose.onNodeWithContentDescription("Settings").performClick(); compose.waitForIdle(); compose.onNodeWithText("News and publishers").performClick() }
+            else compose.runOnUiThread { pen.there.value = there }
+            compose.waitForIdle()
+            compose.onNodeWithText(words).performScrollTo().assertIsDisplayed()
+            if (there != There.NO_MODEL) shot("phone_settings_briefing_${there.name.lowercase()}")
+        }
     }
 }

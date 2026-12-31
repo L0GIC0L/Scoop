@@ -14,8 +14,9 @@ android {
         applicationId = "io.github.l0gic0l.materialnews"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
+        manifestPlaceholders["label"] = "@string/app_name"
     }
 
     buildTypes {
@@ -23,6 +24,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // "-PidSuffix=.test" makes a copy that installs beside the released one, with data of its own.
+            providers.gradleProperty("idSuffix").orNull?.let { applicationIdSuffix = it; manifestPlaceholders["label"] = "Scoop test" }
             // Unsigned by default: whoever publishes the app signs it. -PdebugSigned signs with the debug key
             // instead, for an APK that installs straight away (CI and testing).
             if (providers.gradleProperty("debugSigned").isPresent) signingConfig = signingConfigs.getByName("debug")
@@ -59,6 +62,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":tritomite"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

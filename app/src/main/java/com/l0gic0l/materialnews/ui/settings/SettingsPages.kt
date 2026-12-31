@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.l0gic0l.materialnews.brief.There
 import com.l0gic0l.materialnews.data.AccentColor
 import com.l0gic0l.materialnews.data.Arrival
 import com.l0gic0l.materialnews.data.Backdrop
@@ -124,6 +125,8 @@ internal class SettingsActions(
     /** Puts the widget on the home screen. */
     val widget: () -> Unit = {},
     val sources: () -> Unit = {},
+    /** Opens Tritomite, or the page to get it from. */
+    val tritomite: () -> Unit = {},
     /** Fetches the filter lists now. */
     val lists: () -> Unit = {},
     /** Forgets what is liked. */
@@ -168,8 +171,8 @@ private val LIBRARIES = listOf(
     Triple("Jetpack Compose and Material 3", "Everything you see (Apache 2)", "https://developer.android.com/jetpack/compose"),
 )
 
-/** Every page with the current values, built again whenever one of them changes. [updated] says when the news last came in, and [lists] how old the filter lists are. */
-internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, version: String, updated: String = "Not yet", lists: String = "", liked: List<String> = emptyList()): List<SettingPage> {
+/** Every page with the current values, built again whenever one of them changes. [there] and [model] tell of the language model, [updated] says when the news last came in, and [lists] how old the filter lists are. */
+internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, version: String, updated: String = "Not yet", lists: String = "", liked: List<String> = emptyList(), there: There = There.NO_APP, model: String? = null): List<SettingPage> {
     fun group(title: String? = null, build: Rows.() -> Unit) = SettingGroup(title, Rows(act).apply(build).list)
     val wallpaper = p.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     return listOf(
@@ -225,6 +228,14 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                     choice("Cards", Icons.Rounded.ViewAgenda, Density.entries, p.density, Density::label, "Large pictures, small ones, or headlines alone") { copy(density = it) }
                     choice("Pictures", Icons.Rounded.Image, Pictures.entries, p.pictures, Pictures::label, "Each one is fetched from its publisher") { copy(pictures = it) }
                     switch("Summaries", "The first words of the story on large cards", Icons.Rounded.ShortText, p.summaries) { copy(summaries = it) }
+                },
+                group("Written briefing") {
+                    switch("Sum up the biggest stories", "Two sentences for each, once a day, with stories about the same event put together", Icons.Rounded.AutoAwesome, p.written, enabled = there == There.READY) { copy(written = it) }
+                    when (there) {
+                        There.NO_APP -> action("Get Tritomite", "It keeps the language model for this, once for all your apps. The model works on the phone, so nothing you read is sent anywhere.", Icons.Rounded.FileDownload, act.tritomite)
+                        There.NO_MODEL -> action("Get the language model", "In Tritomite, 2.6 GB. It works on the phone, so nothing you read is sent anywhere.", Icons.Rounded.FileDownload, act.tritomite)
+                        There.READY -> action("Tritomite", "Writes with ${model ?: "its language model"}, on this phone", Icons.Rounded.Psychology, act.tritomite)
+                    }
                 },
                 group("For you") {
                     switch("Leave out what I read", null, Icons.Rounded.DoneAll, p.hideRead) { copy(hideRead = it) }
@@ -300,7 +311,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
             listOf(
                 group {
                     info("Scoop $version", "News without ads, accounts or tracking.", Icons.Rounded.Newspaper)
-                    info("Privacy", "The app asks publishers for their feeds, articles and pictures, as a browser would. Searches, and the topics and places you follow, go to Bing News, or to Google News if Bing does not answer. What you read and like stays on the phone.", Icons.Rounded.Lock)
+                    info("Privacy", "The app asks publishers for their feeds, articles and pictures, as a browser would. Searches, and the topics and places you follow, go to Bing News, or to Google News if Bing does not answer. What you read and like stays on the phone, and so does what a language model in Tritomite sums up.", Icons.Rounded.Lock)
                     action("Source code", "github.com/L0GIC0L/scoop, under the GNU General Public License 3", Icons.Rounded.Code) { act.browse("https://github.com/L0GIC0L/scoop") }
                 },
                 group("Built with") { for ((name, gives, url) in LIBRARIES) action(name, gives, Icons.Rounded.Code) { act.browse(url) } },

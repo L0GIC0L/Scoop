@@ -30,7 +30,7 @@ class Notifier(private val context: Context) {
     @SuppressLint("MissingPermission") // Lint does not see that permitted looks.
     fun show(n: Notice) {
         if (!permitted) return
-        val style = if (n.lines.isEmpty()) NotificationCompat.BigTextStyle().bigText(n.text) else NotificationCompat.InboxStyle().also { s -> n.lines.forEach { s.addLine(it) } }
+        val style = if (n.whole != null || n.lines.isEmpty()) NotificationCompat.BigTextStyle().bigText(n.whole ?: n.text) else NotificationCompat.InboxStyle().also { s -> n.lines.forEach { s.addLine(it) } }
         val open = PendingIntent.getActivity(context, n.tag.hashCode(), MainActivity.intent(context, n.url, if (n.url == null) "home" else null), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         phone.notify(
             n.tag, ID,

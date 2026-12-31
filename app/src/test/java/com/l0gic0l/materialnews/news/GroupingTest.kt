@@ -42,4 +42,19 @@ class GroupingTest {
     }
 
     @Test fun mutedPublishersAreGone() = assertTrue(News.arrange(AppState(muted = setOf("NPR")), Fixtures.stories, now).all.flatMap { it.stories }.none { it.source == "NPR" })
+
+    @Test fun whatIsOnlyALittleAlikeIsLeftToAModel() {
+        fun story(id: String, title: String) = Story("https://example.com/$id", title, id, id, at = Fixtures.NOW)
+        val more = listOf(story("a", "Volcano near Grindavik closes the Blue Lagoon spa for guests"), story("b", "Chess champion loses to a schoolboy in Oslo"))
+        val clusters = Grouping.group(Fixtures.stories + more, Fixtures.NOW)
+        fun of(url: String) = clusters.single { c -> c.stories.any { it.url == url } }
+        val volcano = of(Fixtures.stories.first().url)
+        val spa = of(more[0].url)
+        assertTrue("their words are not enough", volcano != spa)
+        val pairs = Grouping.doubtful(listOf(volcano, spa, of(more[1].url)), clusters)
+        assertEquals(listOf(setOf(volcano, spa)), pairs.map { setOf(it.first, it.second) })
+        val joined = Grouping.join(clusters, listOf(volcano.stories.last().url to more[0].url, "https://gone.example.com" to more[1].url), Fixtures.NOW)
+        assertEquals(clusters.size - 1, joined.size)
+        assertEquals(volcano.sources + 1, joined.single { c -> c.stories.any { it.url == more[0].url } }.sources)
+    }
 }
