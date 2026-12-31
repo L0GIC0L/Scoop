@@ -1,0 +1,3 @@
+- Hide a subject: hold a story, touch "Hide stories about…" and pick its words. Settings, News and publishers, Hidden brings them back
+- A story opens where you stopped reading it
+- Touch a picture in a story to see it on the whole screen, and pinch or tap twice to look closer

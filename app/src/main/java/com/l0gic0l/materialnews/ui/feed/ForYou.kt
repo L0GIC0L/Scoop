@@ -71,7 +71,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Where the first page leads. */
-class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {})
+class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {}, val hidden: () -> Unit = {})
 
 /** What suits the person best, after a briefing of the five biggest stories. */
 @Composable

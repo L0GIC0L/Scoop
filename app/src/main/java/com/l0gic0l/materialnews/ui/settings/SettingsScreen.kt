@@ -315,6 +315,7 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
         },
         widget = { if (!Widgets.offer(context)) app.say("Hold an empty spot on your home screen and pick “Widgets”") },
         sources = go.sources,
+        hidden = go.hidden,
         tritomite = { runCatching { context.startActivity(app.briefer.pen.opening()) }.onFailure { app.say("No app can open that page") } },
         lists = { scope.launch { messages.tell(if (app.blocker.update(app.clock(), force = true)) "The filter lists are up to date" else "Could not fetch the filter lists") } },
         forget = {

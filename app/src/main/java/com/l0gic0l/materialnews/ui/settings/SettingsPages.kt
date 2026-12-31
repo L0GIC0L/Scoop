@@ -3,6 +3,7 @@ package com.l0gic0l.materialnews.ui.settings
 import android.os.Build
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
@@ -125,6 +126,7 @@ internal class SettingsActions(
     /** Puts the widget on the home screen. */
     val widget: () -> Unit = {},
     val sources: () -> Unit = {},
+    val hidden: () -> Unit = {},
     /** Opens Tritomite, or the page to get it from. */
     val tritomite: () -> Unit = {},
     /** Fetches the filter lists now. */
@@ -221,6 +223,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
             groups = listOf(
                 group("Publishers") {
                     action("Choose publishers", "Switch them on and off, or add feeds of your own", Icons.Rounded.Newspaper, act.sources)
+                    action("Hidden", "Words and publishers whose stories are never shown", Icons.Rounded.Block, act.hidden)
                     action("Import feeds", "From the OPML file of another reader", Icons.Rounded.FileDownload, act.importFeeds)
                     action("Export feeds", "As an OPML file", Icons.Rounded.FileUpload, act.exportFeeds)
                 },

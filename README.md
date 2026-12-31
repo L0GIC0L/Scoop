@@ -24,11 +24,12 @@ The pictures are from the screen tests, so the headlines in them are made up.
 - **Following**: topics, places and publishers of your choice. **Saved**: read later without a connection, and a history.
 - About fifty publishers, eight of them on Linux and open source, to switch on or off, any RSS or Atom feed besides, and OPML files from other readers.
 - Search across the web's news.
+- Hide a subject by its words, or a publisher altogether.
 - A story without a picture, or with a broken or tiny one, gets one drawn on the phone.
 
 ## Without ads
 
-- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone.
+- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone. A story opens where you left it, and a touch on a picture brings it closer.
 - **Web** shows the page itself. What [EasyList and EasyPrivacy](https://easylist.to/) name is stopped before it is fetched, the gaps are closed, and cookie notices are hidden without agreeing to them. The shield counts what was stopped and lets a site's ads back in.
 - The lists come with the app and renew themselves every few days.
 - Share a link from any other app to Scoop to read it the same way.
@@ -45,6 +46,8 @@ notifications: a daily briefing, big news, and what you follow. Each is off unti
 The app asks the publishers for their feeds, pages and pictures, Bing News (or Google News, if that has nothing) for what
 you search or follow, and easylist.to for the filter lists. Nobody else. What it learns about your taste stays on the phone. So does what the language model in Tritomite reads and writes; for
 the briefing, Scoop fetches the articles behind the biggest stories, as it does when you open them.
+
+What comes next is in the [roadmap](ROADMAP.md).
 
 ## Building
 

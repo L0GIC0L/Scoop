@@ -45,17 +45,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -92,8 +98,12 @@ import com.l0gic0l.materialnews.ui.story.SourceLine
 import com.l0gic0l.materialnews.ui.story.WebPicture
 import com.l0gic0l.materialnews.ui.theme.LocalPrefs
 import com.l0gic0l.materialnews.ui.theme.corner
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** What the reader writes on, and with. */
 class PaperColors(val paper: Color, val ink: Color, val faint: Color, val accent: Color, val raised: Color)
@@ -116,11 +126,25 @@ internal fun readerLetters(prefs: UiPrefs, size: Float = 17f, spacing: Float = p
 
 private fun UiPrefs.letters(size: Float = 17f, spacing: Float = readerSpacing / 100f) = (size * readerSize / 100f).let { TextStyle(fontFamily = family(), fontSize = it.sp, lineHeight = (it * spacing).sp) }
 
-/** The text of a story as a page to scroll. [spoken] is the block that is being read aloud. [onEnd] is called once most of it has been read. */
+/**
+ * The text of a story as a page to scroll. [spoken] is the block that is being read aloud. [onEnd] is called once most of it has been read.
+ * It begins [place] paragraphs down, where it was left the last time; [onBackThere] tells so, with the way to the top. [onPlace] says where the person is. */
 @Composable
-fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int?, onImage: (String) -> Unit, onEnd: () -> Unit = {}) {
+fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int?, onImage: (String, String) -> Unit, onEnd: () -> Unit = {}, place: Int = 0, onPlace: (Int) -> Unit = {}, onBackThere: (() -> Unit) -> Unit = {}) {
     val prefs = LocalPrefs.current
-    val list = rememberLazyListState()
+    // A line or two down is no place to come back to.
+    val from = place.takeIf { it in 2..article.blocks.size } ?: 0
+    val list = rememberLazyListState(from)
+    val scope = rememberCoroutineScope()
+    var told by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (from > 0 && !told) { told = true; onBackThere { scope.launch { list.animateScrollToItem(0) } } } }
+    val leave by rememberUpdatedState(onPlace)
+    LaunchedEffect(list) {
+        // Whoever has come to the end begins at the top the next time.
+        @OptIn(FlowPreview::class)
+        snapshotFlow { if (list.canScrollForward) list.firstVisibleItemIndex else 0 }.drop(1).debounce(700).collect { leave(it) }
+    }
+    DisposableEffect(list) { onDispose { if (list.layoutInfo.totalItemsCount > 0) leave(if (list.canScrollForward) list.firstVisibleItemIndex else 0) } }
     val done by remember { derivedStateOf { list.layoutInfo.let { i -> val last = i.visibleItemsInfo.lastOrNull(); if (last == null || i.totalItemsCount < 2) 0f else if (!list.canScrollForward) 1f else (last.index.toFloat() / i.totalItemsCount) } } }
     LaunchedEffect(story.url) {
         // Whoever only leafs through to the end has not read it.
@@ -140,7 +164,7 @@ fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int
                         Text(listOfNotNull(article.byline ?: story.author, "${article.minutes} min read").joinToString("  ·  "), style = MaterialTheme.typography.labelLarge, color = colors.faint)
                     }
                 }
-                itemsIndexed(article.blocks) { i, block -> BlockView(block, colors, prefs, i == spoken) }
+                itemsIndexed(article.blocks) { i, block -> BlockView(block, colors, prefs, i == spoken, onImage) }
                 item("end") {
                     Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HorizontalDivider(color = colors.faint.copy(alpha = 0.3f))
@@ -155,7 +179,7 @@ fun ArticleView(story: Story, article: Article, colors: PaperColors, spoken: Int
 }
 
 @Composable
-private fun BlockView(block: Block, colors: PaperColors, prefs: UiPrefs, spoken: Boolean) {
+private fun BlockView(block: Block, colors: PaperColors, prefs: UiPrefs, spoken: Boolean, onImage: (String, String) -> Unit) {
     val ground by animateColorAsState(if (spoken) colors.raised else Color.Transparent, label = "spoken")
     val text = remember(block, colors.accent) { styled(block, colors) }
     val body = prefs.letters()
@@ -175,18 +199,18 @@ private fun BlockView(block: Block, colors: PaperColors, prefs: UiPrefs, spoken:
                 Text(block.text, style = prefs.letters(14f, 1.45f).copy(fontFamily = FontFamily.Monospace), color = colors.ink, softWrap = false)
             }
             BlockKind.RULE -> HorizontalDivider(Modifier.padding(vertical = 18.dp), color = colors.faint.copy(alpha = 0.3f))
-            BlockKind.IMAGE -> Picture(block, colors)
+            BlockKind.IMAGE -> Picture(block, colors, onImage)
         }
     }
 }
 
 @Composable
-private fun Picture(block: Block, colors: PaperColors) {
+private fun Picture(block: Block, colors: PaperColors, onImage: (String, String) -> Unit) {
     var gone by remember(block.image) { mutableStateOf(false) }
     // Where pictures cost money, each comes when it is asked for.
     var wanted by remember(block.image) { mutableStateOf(false) }
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!gone && (LocalPictures.current || wanted)) WebPicture(block.image!!, Modifier.fillMaxWidth().then(block.ratio?.let { Modifier.aspectRatio(it) } ?: Modifier.heightIn(min = 60.dp, max = 640.dp)), corner(20.dp), block.text.ifEmpty { null }, ContentScale.FillWidth) { gone = true }
+        if (!gone && (LocalPictures.current || wanted)) WebPicture(block.image!!, Modifier.fillMaxWidth().then(block.ratio?.let { Modifier.aspectRatio(it) } ?: Modifier.heightIn(min = 60.dp, max = 640.dp)).clip(corner(20.dp)).clickable(onClickLabel = "Look at it closely", role = Role.Button) { onImage(block.image, block.text) }, corner(20.dp), block.text.ifEmpty { null }, ContentScale.FillWidth) { gone = true }
         else if (!gone) Surface(shape = corner(20.dp), color = colors.raised, contentColor = colors.ink, modifier = Modifier.fillMaxWidth().clickable { wanted = true }) { Text("Show the picture", Modifier.padding(20.dp), style = MaterialTheme.typography.labelLarge) }
         if (block.text.isNotEmpty() && !gone) Text(block.text, style = MaterialTheme.typography.bodySmall, color = colors.faint)
     }

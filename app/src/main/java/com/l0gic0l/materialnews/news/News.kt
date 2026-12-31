@@ -178,7 +178,7 @@ class News(
         val about = Taste.matcher(Follow(words))
         val here = edition.all.flatMap { it.stories }.filter { ensureActive(); about(it) }
         val there = found[words.trim().lowercase()]?.stories.orEmpty()
-        Grouping.group((here + there).filter { it.source !in s.muted }.distinctBy { it.url }, clock()).sortedByDescending { it.newest }
+        Grouping.group((here + there).filterNot(Taste.unwanted(s, words)).distinctBy { it.url }, clock()).sortedByDescending { it.newest }
     }
 
     fun from(source: Source, edition: Edition = _edition.value): List<Cluster> =
@@ -203,6 +203,15 @@ class News(
     fun favorite(source: Source, on: Boolean) = update { copy(favorites = if (on) favorites + source.id else favorites - source.id) }.also { if (on) switch(source, true) }
     fun mute(name: String, on: Boolean) = update { copy(muted = if (on) muted + name else muted - name) }
 
+    /** Hides all stories that have every one of [words]; false if they say nothing by themselves, like "the". */
+    fun hide(words: String): Boolean {
+        val w = words.trim().replace(Regex("\\s+"), " ")
+        if (Grouping.words(w).isEmpty()) return false
+        update { if (hidden.any { it.equals(w, true) }) this else copy(hidden = hidden + w) }
+        return true
+    }
+    fun unhide(words: String) = update { copy(hidden = hidden - words) }
+
     fun follow(words: String, place: Boolean = false) = words.trim().takeIf { it.isNotEmpty() }?.let { w -> update { if (follows.any { it.words.equals(w, true) }) this else copy(follows = follows + Follow(w, place)) } } ?: Unit
     fun unfollow(words: String) = update { copy(follows = follows.filterNot { it.words.equals(words, true) }) }
     fun follows(words: String, s: AppState = _state.value) = s.follows.any { it.words.equals(words.trim(), true) }
@@ -211,8 +220,8 @@ class News(
 
     /** Notes that [story] was opened, and learns from it. */
     fun open(story: Story) = update {
-        val again = history.any { it.story.url == story.url }
-        copy(history = (listOf(Opened(story, clock())) + history.filter { it.story.url != story.url }).take(HISTORY), taste = if (again) taste else Taste.learned(taste, story, Taste.OPENED))
+        val again = history.firstOrNull { it.story.url == story.url }
+        copy(history = (listOf(again?.copy(at = clock()) ?: Opened(story, clock())) + history.filter { it.story.url != story.url }).take(HISTORY), taste = if (again != null) taste else Taste.learned(taste, story, Taste.OPENED))
     }
 
     /** Notes that [story] was read to its end, which says more than that it was opened. */
@@ -221,6 +230,10 @@ class News(
         if (opened == null || opened.finished) this
         else copy(history = history.map { if (it === opened) it.copy(finished = true) else it }, taste = Taste.learned(taste, story, Taste.FINISHED))
     }
+
+    /** Remembers how many paragraphs down [story] was left. */
+    fun leave(story: Story, place: Int) = update { if (history.none { it.story.url == story.url && it.place != place }) this else copy(history = history.map { if (it.story.url == story.url) it.copy(place = place) else it }) }
+    fun place(story: Story): Int = _state.value.history.firstOrNull { it.story.url == story.url }?.place ?: 0
 
     /** More or fewer like this one. */
     fun like(story: Story, more: Boolean) = update { copy(taste = Taste.learned(taste, story, if (more) 1f else -1f)) }
@@ -281,7 +294,7 @@ class News(
 
         fun arrange(s: AppState, stories: List<Story>, now: Long, same: List<Pair<String, String>> = emptyList()): Edition {
             // Some publishers write little and well; from them older stories are welcome too.
-            val fresh = stories.groupBy { it.sourceId }.flatMap { (_, own) -> own.sortedByDescending { it.at }.let { o -> o.filterIndexed { i, it -> now - it.at < OLD || i < 3 && now - it.at < 5 * OLD } } }.filter { it.source !in s.muted }
+            val fresh = stories.groupBy { it.sourceId }.flatMap { (_, own) -> own.sortedByDescending { it.at }.let { o -> o.filterIndexed { i, it -> now - it.at < OLD || i < 3 && now - it.at < 5 * OLD } } }.filterNot(Taste.unwanted(s))
             // The same story can be in several sections of a publisher; the special one says more than the front page.
             val once = fresh.groupBy { it.url }.map { (_, same) -> same.maxBy { it.topic?.ordinal ?: 0 } }
             val sections = fresh.groupBy({ it.url }, { it.topic })

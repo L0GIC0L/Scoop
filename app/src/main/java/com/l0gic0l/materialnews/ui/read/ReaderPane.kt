@@ -96,6 +96,8 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
     /** Whether the reader still wants to try with what the page looks like in a browser. */
     var again by remember(story.url) { mutableStateOf(hidden && prefs.openIn == OpenIn.READER) }
     var attempts by remember(story.url) { mutableStateOf(0) }
+    /** The picture that fills the screen, and what is written below it. */
+    var picture by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var letters by rememberSaveable { mutableStateOf(false) }
     var shield by rememberSaveable { mutableStateOf(false) }
     val speech by app.speaker.speech.collectAsStateWithLifecycle()
@@ -174,12 +176,14 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
             if (page || web.made) WebPane(app, web, page, Modifier.fillMaxSize())
             if (!page) when (val t = text) {
                 Text.Coming -> Loading()
-                is Text.There -> ArticleView(story, t.article, colors, speech.at?.takeIf { !speech.paused }, onImage = {}, onEnd = { app.news.finish(story) })
+                is Text.There -> ArticleView(story, t.article, colors, speech.at?.takeIf { !speech.paused }, onImage = { url, words -> picture = url to words }, onEnd = { app.news.finish(story) },
+                    place = remember(story.url) { app.news.place(story) }, onPlace = { app.news.leave(story, it) }, onBackThere = { toTop -> app.say("Back where you stopped", "From the top", toTop) })
                 is Text.Not -> Empty(if (t.offline) "Could not open the story" else "No text to show", t.why, if (t.offline) Icons.Rounded.CloudOff else Icons.AutoMirrored.Rounded.Article, action = if (t.offline) "Try again" else "Open the web page") { if (t.offline) attempts++ else page = true }
             }
             if (page && web.progress < 100) LinearProgressIndicator({ web.progress / 100f }, Modifier.fillMaxWidth())
         }
     }
+    picture?.let { (url, words) -> PictureViewer(url, words) { picture = null } }
     if (letters) LettersSheet(app) { letters = false }
     if (shield) ShieldSheet(app, web) { shield = false }
 }
