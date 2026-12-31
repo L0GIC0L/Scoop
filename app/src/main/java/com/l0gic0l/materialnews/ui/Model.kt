@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.l0gic0l.materialnews.block.Blocker
 import com.l0gic0l.materialnews.brief.Briefer
 import com.l0gic0l.materialnews.data.UiPrefs
+import com.l0gic0l.materialnews.listen.Item
+import com.l0gic0l.materialnews.listen.Radio
 import com.l0gic0l.materialnews.news.Cluster
 import com.l0gic0l.materialnews.news.News
 import com.l0gic0l.materialnews.news.Story
+import com.l0gic0l.materialnews.reader.Article
 import com.l0gic0l.materialnews.reader.Speaker
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +25,7 @@ class Message(val text: String, val action: String? = null, val then: () -> Unit
 
 /** What the screens share. */
 @Stable
-class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val briefer: Briefer, val clock: () -> Long = { System.currentTimeMillis() / 1000 }) : ViewModel() {
+class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val briefer: Briefer, val radio: Radio, val clock: () -> Long = { System.currentTimeMillis() / 1000 }) : ViewModel() {
     private val _reading = MutableStateFlow<Story?>(null)
     /** The story that is open. */
     val reading: StateFlow<Story?> = _reading
@@ -52,6 +55,20 @@ class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val brie
 
     /** Has the biggest stories summed up now. */
     fun brief() = viewModelScope.launch { briefer.write()?.let { say(it) } }
+
+    /** Reads the open [article] aloud from where it was. */
+    fun aloud(article: Article) { radio.pause(); speaker.resume(article, news.state.value.prefs.voiceSpeed) }
+
+    private fun listen(items: List<Item>) { speaker.stop(); radio.start(items) }
+
+    /** Reads what the briefing says about each of the biggest stories. */
+    fun listenToBriefing() {
+        val digest = briefer.digest.value.takeIf { news.state.value.prefs.written }
+        listen(news.edition.value.briefing.map { c -> Item(c.lead, digest?.about(c)?.text ?: c.lead.summary) })
+    }
+
+    /** Reads all that was saved, from the first word to the last. */
+    fun listenToSaved() = listen(news.state.value.saved.map { Item(it) })
 
     fun save(story: Story, on: Boolean) {
         val before = news.state.value.saved

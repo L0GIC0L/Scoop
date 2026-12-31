@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -150,6 +151,8 @@ import com.l0gic0l.materialnews.ui.feed.SourceScreen
 import com.l0gic0l.materialnews.ui.feed.SourcesScreen
 import com.l0gic0l.materialnews.ui.feed.TopicScreen
 import com.l0gic0l.materialnews.ui.feed.Ways
+import com.l0gic0l.materialnews.ui.listen.NowReading
+import com.l0gic0l.materialnews.ui.listen.READING_BAR
 import com.l0gic0l.materialnews.ui.motion.AnimationSpeed
 import com.l0gic0l.materialnews.ui.motion.ScreenMotion
 import com.l0gic0l.materialnews.ui.motion.rememberScreenMotion
@@ -223,6 +226,9 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     var spot by rememberSaveable { mutableStateOf(Spot.FOR_YOU) }
     LaunchedEffect(route) { Spot.entries.firstOrNull { it.route == route }?.let { spot = it } }
     val reading by app.reading.collectAsStateWithLifecycle()
+    val air by app.radio.air.collectAsStateWithLifecycle()
+    val radioProblem by app.radio.problem.collectAsStateWithLifecycle()
+    LaunchedEffect(radioProblem) { radioProblem?.let { app.radio.heard(); app.say(it) } }
     // The story that is leaving is still to be seen on its way out.
     var last by remember { mutableStateOf<Story?>(null) }
     SideEffect { reading?.let { last = it } }
@@ -290,7 +296,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
             val taken = if (rail) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
             Box(Modifier.fillMaxSize().then(taken).onPlaced { start = it.positionInParent() }) {
                 Halves(reading != null, pair && later, app::close, motion, pages = { m, visible ->
-                    CompositionLocalProvider(LocalBarBelow provides if (rail) 0.dp else BAR) {
+                    CompositionLocalProvider(LocalBarBelow provides (if (rail) 0.dp else BAR) + if (air != null) READING_BAR else 0.dp) {
                         Box(m) {
                             Pages(nav, motion) {
                                 screen("home", motion) { ForYouScreen(app, go) }
@@ -307,8 +313,11 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                                 screen("settings/{id}", motion) { e -> SettingsPageScreen(app, e.arguments?.getString("id").orEmpty(), messages, go) { if (e.resumed) nav.popBackStack() } }
                             }
                             // It belongs to the pages, so a story lies over both.
-                            if (!rail) FloatingBottom(Modifier.align(Alignment.BottomCenter)) { position ->
-                                for (s in Spot.entries) ShortNavigationBarItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, { Text(s.label) }, iconPosition = position)
+                            Column(Modifier.align(Alignment.BottomCenter)) {
+                                NowReading(app.radio, air, ::read, if (rail) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)) else Modifier)
+                                if (!rail) FloatingBottom(Modifier) { position ->
+                                    for (s in Spot.entries) ShortNavigationBarItem(s == spot, { open(s) }, { SpotIcon(s, s == spot) }, { Text(s.label) }, iconPosition = position)
+                                }
                             }
                         }
                     }
@@ -322,7 +331,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                         }
                     }
                 })
-                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (rail || reading != null && !pair) 0.dp else BAR).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
+                SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (reading != null && !pair) 0.dp else (if (rail) 0.dp else BAR) + if (air != null) READING_BAR else 0.dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)))
             }
         }
         asked?.let { a -> StoryMenu(app, a.story, a.cluster, go.source, cover, { hiding = it }) { asked = null } }

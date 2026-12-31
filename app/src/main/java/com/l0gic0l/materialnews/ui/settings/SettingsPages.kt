@@ -169,6 +169,7 @@ private val LIBRARIES = listOf(
     Triple("Readability4J", "Finds the article in a page, after Mozilla's Readability (Apache 2)", "https://github.com/dankito/Readability4J"),
     Triple("jsoup", "Reads web pages and feeds (MIT)", "https://jsoup.org"),
     Triple("Coil", "Fetches pictures (Apache 2)", "https://coil-kt.github.io/coil/"),
+    Triple("Media3", "Tells the phone what is being read aloud (Apache 2)", "https://developer.android.com/media/media3"),
     Triple("OkHttp", "Talks to the network (Apache 2)", "https://square.github.io/okhttp/"),
     Triple("Jetpack Compose and Material 3", "Everything you see (Apache 2)", "https://developer.android.com/jetpack/compose"),
 )
