@@ -29,7 +29,7 @@ The pictures are from the screen tests, so the headlines in them are made up.
 
 ## Without ads
 
-- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone. A story opens where you left it, and a touch on a picture brings it closer.
+- The **reader** takes the text and the pictures out of a page and leaves everything else. Letters, spacing and paper are up to you, and it reads stories aloud with the voice of your phone. The briefing, or everything you saved, is **read one story after the other**, also with the screen off, with buttons on the lock screen and on headphones. A story opens where you left it, and a touch on a picture brings it closer.
 - **Web** shows the page itself. What [EasyList and EasyPrivacy](https://easylist.to/) name is stopped before it is fetched, the gaps are closed, and cookie notices are hidden without agreeing to them. The shield counts what was stopped and lets a site's ads back in.
 - The lists come with the app and renew themselves every few days.
 - Share a link from any other app to Scoop to read it the same way.

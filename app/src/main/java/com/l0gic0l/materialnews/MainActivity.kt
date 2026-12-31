@@ -19,7 +19,7 @@ import com.l0gic0l.materialnews.ui.Shell
 import com.l0gic0l.materialnews.ui.motion.AnimationSpeed
 
 class MainActivity : ComponentActivity() {
-    private val model by viewModels<Model> { viewModelFactory { initializer { NewsApp.of(this@MainActivity).run { Model(news, blocker, Speaker(this), briefer) } } } }
+    private val model by viewModels<Model> { viewModelFactory { initializer { NewsApp.of(this@MainActivity).run { Model(news, blocker, Speaker(this), briefer, radio) } } } }
     private val opening = mutableStateOf<Opening?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

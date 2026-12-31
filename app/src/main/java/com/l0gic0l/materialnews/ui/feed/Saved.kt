@@ -3,6 +3,7 @@ package com.l0gic0l.materialnews.ui.feed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,7 @@ fun SavedScreen(app: Model) {
     val state by app.news.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     PageScaffold("Saved", onBack = null, actions = {
+        if (tab == 0 && state.saved.isNotEmpty()) IconButton(app::listenToSaved) { Icon(Icons.Rounded.Headphones, "Listen to all of them") }
         if (tab == 1 && state.history.isNotEmpty()) IconButton({
             val before = state.history
             app.news.update { copy(history = emptyList()) }

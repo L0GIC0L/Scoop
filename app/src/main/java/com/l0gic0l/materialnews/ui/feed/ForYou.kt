@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Interests
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Place
@@ -126,7 +127,7 @@ fun ForYouScreen(app: Model, go: Ways) {
                     Column {
                         val told = if (state.prefs.written) biggest.map { digest.about(it)?.text } else biggest.map { null }
                         val writes = state.prefs.written && there == There.READY
-                        if (writes || writing) BriefingTitle(writing, writes && biggest.any { digest.wants(it, now) }) { app.brief() } else SectionTitle("Your briefing", Modifier.padding(bottom = 8.dp))
+                        BriefingTitle(writing, writes && biggest.any { digest.wants(it, now) }, app::listenToBriefing) { app.brief() }
                         Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c, told[i]) else StoryRow(c.lead, shape, c, number = i + 1, told = told[i]) }
                         if (told.any { it != null }) Text(
                             "Summed up on this phone by ${digest.by ?: "a language model"}. It makes mistakes, so open a story for the facts.",
@@ -156,9 +157,9 @@ fun ForYouScreen(app: Model, go: Ways) {
     }
 }
 
-/** The heading of the briefing where a language model writes about it: with a button while there is [more] to write about. */
+/** The heading of the briefing, with a button to hear it. Where a language model writes about it there is another one while there is [more] to write about. */
 @Composable
-private fun BriefingTitle(writing: Boolean, more: Boolean, onWrite: () -> Unit) {
+private fun BriefingTitle(writing: Boolean, more: Boolean, onListen: () -> Unit, onWrite: () -> Unit) {
     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle("Your briefing", Modifier.weight(1f))
         if (writing) Row(Modifier.padding(end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -168,6 +169,7 @@ private fun BriefingTitle(writing: Boolean, more: Boolean, onWrite: () -> Unit) 
             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
             Text("Sum up", Modifier.padding(start = 8.dp))
         }
+        IconButton(onListen) { Icon(Icons.Rounded.Headphones, "Listen to the briefing", tint = MaterialTheme.colorScheme.primary) }
     }
 }
 

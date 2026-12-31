@@ -165,7 +165,7 @@ fun ReaderPane(app: Model, story: Story, onClose: () -> Unit) {
         },
         floatingActionButton = {
             if (!page && article != null) AnimatedVisibility(!pair || !onward || speech.at != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                Voice(speech.at != null, speech.paused, onPlay = { app.speaker.resume(article, prefs.voiceSpeed) }, onPause = app.speaker::pause, onStop = app.speaker::stop)
+                Voice(speech.at != null, speech.paused, onPlay = { app.aloud(article) }, onPause = app.speaker::pause, onStop = app.speaker::stop)
             }
         },
     ) { padding ->

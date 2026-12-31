@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.l0gic0l.materialnews.listen.PhoneTurn
+import com.l0gic0l.materialnews.listen.Voice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -12,9 +14,9 @@ import kotlinx.coroutines.flow.update
 data class Speech(val at: Int? = null, val paused: Boolean = false, val problem: String? = null)
 
 /** Reads articles aloud with the voice of the phone. */
-class Speaker(private val context: Context) {
+class Speaker(private val context: Context) : Voice {
     private val _speech = MutableStateFlow(Speech())
-    val speech: StateFlow<Speech> = _speech
+    override val speech: StateFlow<Speech> = _speech
 
     private var engine: TextToSpeech? = null
     private var ready = false
@@ -22,7 +24,7 @@ class Speaker(private val context: Context) {
     private var rate = 1f
 
     /** Reads [article] from block [from] on. */
-    fun play(article: Article, from: Int = 0, speed: Int = 100) {
+    override fun play(article: Article, from: Int, speed: Int) {
         rate = speed / 100f
         // The headline goes with the first block.
         lines = (if (from == 0) listOf(0 to article.title) else emptyList()) +
@@ -33,7 +35,7 @@ class Speaker(private val context: Context) {
         if (e != null && ready) speak(e)
         else if (e == null) engine = TextToSpeech(context) { status ->
             ready = status == TextToSpeech.SUCCESS
-            if (ready) engine?.let { it.setOnUtteranceProgressListener(progress); if (_speech.value.at != null) speak(it) } else { engine = null; _speech.value = Speech(problem = "This phone has no voice to read with") }
+            if (ready) engine?.let { it.setOnUtteranceProgressListener(progress); it.setAudioAttributes(PhoneTurn.SPOKEN); if (_speech.value.at != null) speak(it) } else { engine = null; _speech.value = Speech(problem = "This phone has no voice to read with") }
         }
     }
 
@@ -41,7 +43,7 @@ class Speaker(private val context: Context) {
 
     fun resume(article: Article, speed: Int = 100) = play(article, _speech.value.at ?: 0, speed)
 
-    fun stop() { lines = emptyList(); _speech.value = Speech(); engine?.stop() }
+    override fun stop() { lines = emptyList(); _speech.value = Speech(); engine?.stop() }
 
     fun close() { stop(); engine?.shutdown(); engine = null; ready = false }
 

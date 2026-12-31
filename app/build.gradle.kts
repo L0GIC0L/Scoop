@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.l0gic0l.materialnews"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         manifestPlaceholders["label"] = "@string/app_name"
     }
 
@@ -85,6 +85,7 @@ dependencies {
     implementation(libs.readability4j)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+    implementation(libs.androidx.media3.session)
 
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.junit)

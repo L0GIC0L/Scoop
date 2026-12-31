@@ -76,6 +76,9 @@ import com.l0gic0l.materialnews.data.Store
 import com.l0gic0l.materialnews.data.ThemeMode
 import com.l0gic0l.materialnews.data.TopBar
 import com.l0gic0l.materialnews.data.UiPrefs
+import com.l0gic0l.materialnews.listen.FakeTurn
+import com.l0gic0l.materialnews.listen.FakeVoice
+import com.l0gic0l.materialnews.listen.Radio
 import com.l0gic0l.materialnews.news.News
 import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.reader.Speaker
@@ -108,6 +111,7 @@ class ScreensTest {
     @get:Rule val folder = TemporaryFolder()
     private val web = FakeWeb()
     private val pen = FakePen(There.NO_APP)
+    private val voice = FakeVoice()
     private lateinit var app: Model
     private val opening = mutableStateOf<Opening?>(null)
     private val still = UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false)
@@ -125,7 +129,7 @@ class ScreensTest {
         val main = Dispatchers.Main.immediate
         val news = News(web, Store(folder.root), scope, main, main) { Fixtures.NOW }
         news.update { state }
-        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext()), Briefer(news, pen, Store(folder.root), scope, main, ZoneOffset.UTC) { Fixtures.NOW }) { Fixtures.NOW }
+        app = Model(news, Blocker(folder.newFolder(), web, scope, main) { sequenceOf("||ads.example.com^") }, Speaker(ApplicationProvider.getApplicationContext()), Briefer(news, pen, Store(folder.root), scope, main, ZoneOffset.UTC) { Fixtures.NOW }, Radio(scope, voice, FakeTurn(), { 100 }, news::article)) { Fixtures.NOW }
         opening.value = first
         compose.setContent { Box(size?.let { Modifier.requiredSize(it) } ?: Modifier, contentAlignment = Alignment.TopStart) { Shell(app, opening, fold) } }
         compose.waitUntil(20_000) { !app.news.status.value.loading && (web.down != null || app.news.edition.value.all.isNotEmpty()) }
@@ -568,6 +572,27 @@ class ScreensTest {
         pen.answer = { p -> if ("Are A and B" in p) "NO" else FakePen.said(p) }
         compose.onNodeWithText("Sum up").performClick()
         untilShown("Summed up on this phone")
+    }
+
+    @Test fun theBriefingIsReadAloud() {
+        start()
+        compose.onNodeWithContentDescription("Listen to the briefing").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("1 of ", substring = true).assertExists(); shot("phone_listening")
+        compose.onNodeWithContentDescription("Next story").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("2 of ", substring = true).performClick(); compose.waitForIdle()
+        assertEquals("a touch opens it", app.radio.air.value?.item?.story, app.reading.value)
+        back()
+        compose.onNodeWithContentDescription("Pause the news").performClick(); compose.waitForIdle()
+        assertEquals(false, app.radio.air.value?.playing)
+        compose.onNodeWithContentDescription("Stop the news").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("2 of ", substring = true).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Test fun savedStoriesAreReadAloudBesideTheRail() {
+        start(used.copy(saved = Fixtures.stories.take(3))); go("Saved")
+        compose.onNodeWithContentDescription("Listen to all of them").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("1 of 3", substring = true).assertExists(); shot("land_listening")
     }
 
     @Test fun settingsLeadToTheModel() {
