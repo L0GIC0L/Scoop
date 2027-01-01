@@ -97,6 +97,16 @@ for page in "Look" "Reading" "Ads and trackers" "Updates and notifications" "Abo
   scroll_to "$page"; tap "$page"; shot "15-$(echo "$page" | cut -d' ' -f1 | tr 'A-Z' 'a-z')"; back
 done
 
+# The widget with the biggest story. What the home screen calls its button changes with Android.
+scroll_to "Updates and notifications"; tap "Updates and notifications"
+scroll_to "Biggest story widget"; tap "Biggest story widget"; sleep 3; dump; shot 15-widget-offered
+for add in "Add to home screen" "Add automatically" "ADD AUTOMATICALLY"; do find_node "$add" >/dev/null && { tap "$add"; break; }; done
+sleep 8
+if adb shell dumpsys appwidget | grep -A 400 "^Widgets" | grep -q BiggestReceiver; then log "ok: the home screen has the widget"; else fail "the home screen has no widget"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 3; shot 15-home-screen
+if dump && find_node "Can’t show content" --contains >/dev/null; then fail "the widget shows an error"; fi
+open_at home
+
 adb shell cmd uimode night yes; sleep 2; open_at home; shot 16-dark; adb shell cmd uimode night no
 
 # ---- A day later, today's briefing is yesterday's -----------------------------------------------------------
