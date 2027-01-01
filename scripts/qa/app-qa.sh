@@ -99,6 +99,19 @@ done
 
 adb shell cmd uimode night yes; sleep 2; open_at home; shot 16-dark; adb shell cmd uimode night no
 
+# ---- A day later, today's briefing is yesterday's -----------------------------------------------------------
+adb shell settings put global auto_time 0
+adb shell cmd alarm set-time $(( ($(date +%s) + 86400) * 1000 )) >/dev/null 2>&1; sleep 2
+if [ "$(adb shell date -u +%j | tr -d '\r')" = "$(date -u -d '+1 day' +%j)" ]; then
+  adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
+  expect "Your briefing"; sleep 5
+  scroll_to "Yesterday and before"; tap "Yesterday and before"
+  expect "Yesterday" && shot 17-yesterday
+  back
+  adb shell cmd alarm set-time $(( $(date +%s) * 1000 )) >/dev/null 2>&1
+else log "the clock of this phone cannot be set, so there is no yesterday"; fi
+adb shell settings put global auto_time 1
+
 # ---- Without a connection, what is saved can still be read -------------------------------------------------
 if [ "$PHONE" = pixel_6 ] && [ $read = 1 ]; then
   adb shell cmd connectivity airplane-mode enable; sleep 3

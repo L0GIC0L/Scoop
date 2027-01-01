@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.l0gic0l.materialnews.block.Blocker
 import com.l0gic0l.materialnews.brief.Briefer
+import com.l0gic0l.materialnews.brief.Note
 import com.l0gic0l.materialnews.data.UiPrefs
 import com.l0gic0l.materialnews.listen.Item
 import com.l0gic0l.materialnews.listen.Radio
@@ -66,6 +67,9 @@ class Model(val news: News, val blocker: Blocker, val speaker: Speaker, val brie
         val digest = briefer.digest.value.takeIf { news.state.value.prefs.written }
         listen(news.edition.value.briefing.map { c -> Item(c.lead, digest?.about(c)?.text ?: c.lead.summary) })
     }
+
+    /** Reads the briefing of an earlier day. */
+    fun listenTo(notes: List<Note>) = listen(notes.map { n -> Item(n.story, n.text.ifEmpty { n.story.summary }) })
 
     /** Reads all that was saved, from the first word to the last. */
     fun listenToSaved() = listen(news.state.value.saved.map { Item(it) })

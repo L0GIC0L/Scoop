@@ -140,6 +140,7 @@ import com.l0gic0l.materialnews.ui.effects.PageBackdrop
 import com.l0gic0l.materialnews.ui.effects.SharedBackdrop
 import com.l0gic0l.materialnews.ui.effects.rememberParticleState
 import com.l0gic0l.materialnews.ui.feed.CoverageScreen
+import com.l0gic0l.materialnews.ui.feed.EarlierScreen
 import com.l0gic0l.materialnews.ui.feed.Empty
 import com.l0gic0l.materialnews.ui.feed.FollowingScreen
 import com.l0gic0l.materialnews.ui.feed.ForYouScreen
@@ -255,7 +256,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
         nav.toTab(s.route, again, afresh)
     }
     val notify by rememberUpdatedState(rememberNotify(messages))
-    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }, { show("hidden") }) { notify(it) } }
+    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }, { show("hidden") }, { show("earlier") }) { notify(it) } }
     val cover = { c: Cluster -> app.cover(c); show("coverage") }
     val stories = StoryActions(::read, { s, c -> asked = Asked(s, c) }, app::save, cover)
 
@@ -309,6 +310,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
                                 screen("topic/{words}", motion) { e -> TopicScreen(app, e.arguments?.getString("words").orEmpty()) { if (e.resumed) nav.popBackStack() } }
                                 screen("source/{id}", motion) { e -> SourceScreen(app, e.arguments?.getString("id").orEmpty()) { if (e.resumed) nav.popBackStack() } }
                                 screen("sources", motion) { e -> SourcesScreen(app, go) { if (e.resumed) nav.popBackStack() } }
+                                screen("earlier", motion) { e -> EarlierScreen(app) { if (e.resumed) nav.popBackStack() } }
                                 screen("hidden", motion) { e -> HiddenScreen(app) { if (e.resumed) nav.popBackStack() } }
                                 screen("coverage", motion) { e -> CoverageScreen(app) { if (e.resumed) nav.popBackStack() } }
                                 screen("settings", motion) { e -> SettingsScreen(app, visible, messages, { if (e.resumed) nav.popBackStack() }, go) { id -> if (e.resumed) nav.navigate("settings/$id") } }

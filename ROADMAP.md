@@ -4,17 +4,16 @@ Small releases, one idea each. The order can change. What is done is in the [rel
 
 ## Now
 
-- **1.7: Find it again.** Searching the text of what was saved and read.
+- **1.8: Yesterday and before.** Briefings of the last days to look back at.
 
 ## Next
 
-- **1.8: Yesterday and before.** Briefings of the last days to look back at.
+- **1.9: The biggest story at a glance.** A widget with its picture.
 
 ## Later
 
 - Shared folders for saved stories, such as "Recipes" or "Work".
 - News in other languages, with publishers from more countries.
-- A widget with the picture of the biggest story.
 
 ## Always
 

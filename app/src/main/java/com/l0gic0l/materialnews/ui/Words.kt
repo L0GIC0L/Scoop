@@ -21,5 +21,8 @@ fun greeting(hour: Int): String = when (hour) { in 5..11 -> "Good morning"; in 1
 
 fun day(now: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochSecond(now).atZone(zone).format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))
 
+/** A [day] before [today], both counted from 1970. */
+fun dayBefore(day: Long, today: Long): String = if (day == today - 1) "Yesterday" else java.time.LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))
+
 fun clockWords(minutes: Int, h24: Boolean): String =
     java.time.LocalTime.of(minutes / 60 % 24, minutes % 60).format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a", Locale.US))

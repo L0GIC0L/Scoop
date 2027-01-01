@@ -20,6 +20,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -39,6 +41,13 @@ data class Week(val words: String, val at: Long, val notes: List<Note>)
 
 @Serializable
 data class Note(val story: Story, val text: String)
+
+/** The briefing as it was last on a [day], counted from 1970: each story with what was written about it, or nothing. */
+@Serializable
+data class Day(val day: Long, val notes: List<Note>)
+
+@Serializable
+private data class Days(val days: List<Day> = emptyList())
 
 /** What a language model made of the biggest stories, and of the topics that are followed. */
 @Serializable
@@ -81,11 +90,31 @@ class Briefer(
     private val _writing = MutableStateFlow(false)
     val writing: StateFlow<Boolean> = _writing
 
+    /** The briefings of the last days, the newest first, and today's with them. */
+    private val _days = MutableStateFlow<List<Day>>(emptyList())
+    val days: StateFlow<List<Day>> = _days
+
     private val turn = Mutex()
     private val opened = scope.async { withContext(io) { store.read(FILE, Digest.serializer()) }?.let { _digest.value = it }; news.join(pairs()) }
 
+    init {
+        scope.launch {
+            opened.await()
+            _days.value = withContext(io) { store.read(DAYS, Days.serializer()) }?.days.orEmpty()
+            combine(news.edition, _digest, news.status) { e, d, s -> Triple(e.briefing, d, s.at) }.collect { (top, digest, at) ->
+                // On a new day the stories of the last one are there first.
+                if (top.isEmpty() || day(at) != today()) return@collect
+                val new = Day(today(), top.map { Note(it.lead, digest.about(it)?.text.orEmpty()) })
+                if (new in _days.value) return@collect
+                _days.value = (listOf(new) + _days.value.filter { it.day < new.day && it.day >= new.day - DAYS_KEPT })
+                withContext(io) { store.write(DAYS, Days.serializer(), Days(_days.value)) }
+            }
+        }
+    }
+
     private fun pairs() = _digest.value.judged.filter { it.same }.map { it.a to it.b }
-    private fun today() = Instant.ofEpochSecond(clock()).atZone(zone).toLocalDate().toEpochDay()
+    private fun day(at: Long) = Instant.ofEpochSecond(at).atZone(zone).toLocalDate().toEpochDay()
+    private fun today() = day(clock())
     private suspend fun keep(change: Digest.() -> Digest) { _digest.value = _digest.value.change(); withContext(io) { store.write(FILE, Digest.serializer(), _digest.value) } }
 
     /** Writes the first time it is called on a day, if that is wanted. */
@@ -193,6 +222,8 @@ class Briefer(
 
     private companion object {
         const val FILE = "digest.json"
+        const val DAYS = "days.json"
+        const val DAYS_KEPT = 7
         const val PAUSE = 3 * 3600
         const val KEPT = 5 * 24 * 3600
         const val MOST_PAIRS = 8
