@@ -97,6 +97,7 @@ import com.l0gic0l.materialnews.ui.rememberNotify
 import com.l0gic0l.materialnews.ui.story.LocalNow
 import com.l0gic0l.materialnews.ui.tell
 import com.l0gic0l.materialnews.ui.theme.tint
+import com.l0gic0l.materialnews.widget.BiggestReceiver
 import com.l0gic0l.materialnews.widget.Widgets
 import com.l0gic0l.materialnews.work.Notices
 import com.l0gic0l.materialnews.work.Notifier
@@ -313,7 +314,8 @@ private fun SettingsFrame(app: Model, messages: SnackbarHostState, go: Ways, con
             val notice = Notices.briefing(app.news.edition.value, app.briefer.digest.value)
             if (notice == null) app.say("There is no news to tell yet") else Notifier(context).show(notice)
         },
-        widget = { if (!Widgets.offer(context)) app.say("Hold an empty spot on your home screen and pick “Widgets”") },
+        widget = { if (!Widgets.offer(context)) app.say(BY_HAND) },
+        biggest = { if (!Widgets.offer(context, BiggestReceiver::class.java)) app.say(BY_HAND) },
         sources = go.sources,
         hidden = go.hidden,
         tritomite = { runCatching { context.startActivity(app.briefer.pen.opening()) }.onFailure { app.say("No app can open that page") } },
@@ -375,3 +377,5 @@ private suspend fun read(context: Context, uri: Uri): String? = withContext(Disp
 }
 
 private const val LIMIT = 4_000_000
+
+private const val BY_HAND = "Hold an empty spot on your home screen and pick “Widgets”"

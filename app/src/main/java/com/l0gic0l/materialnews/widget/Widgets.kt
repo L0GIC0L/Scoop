@@ -46,6 +46,7 @@ import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.l0gic0l.materialnews.MainActivity
 import com.l0gic0l.materialnews.NewsApp
 import com.l0gic0l.materialnews.R
@@ -55,17 +56,20 @@ import com.l0gic0l.materialnews.news.Topic
 import com.l0gic0l.materialnews.ui.ago
 import com.l0gic0l.materialnews.ui.theme.schemeOf
 
-/** The widget on the home screen as a whole. */
+/** The widgets on the home screen as a whole. */
 object Widgets {
-    suspend fun refresh(context: Context) { if (numbers(context).isNotEmpty()) HeadlinesWidget().updateAll(context) }
-
-    /** Asks the home screen to take one; false if it does not take any this way. */
-    fun offer(context: Context): Boolean {
-        val home = AppWidgetManager.getInstance(context) ?: return false
-        return home.isRequestPinAppWidgetSupported && home.requestPinAppWidget(ComponentName(context, HeadlinesReceiver::class.java), null, null)
+    suspend fun refresh(context: Context) { 
+        if (numbers(context, HeadlinesReceiver::class.java).isNotEmpty()) HeadlinesWidget().updateAll(context)
+        if (numbers(context, BiggestReceiver::class.java).isNotEmpty()) BiggestWidget().updateAll(context)
     }
 
-    private fun numbers(context: Context): IntArray = AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, HeadlinesReceiver::class.java)) ?: IntArray(0)
+    /** Asks the home screen to take the one that [receiver] brings; false if it does not take any this way. */
+    fun offer(context: Context, receiver: Class<out GlanceAppWidgetReceiver> = HeadlinesReceiver::class.java): Boolean {
+        val home = AppWidgetManager.getInstance(context) ?: return false
+        return home.isRequestPinAppWidgetSupported && home.requestPinAppWidget(ComponentName(context, receiver), null, null)
+    }
+
+    private fun numbers(context: Context, receiver: Class<*>): IntArray = AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, receiver)) ?: IntArray(0)
 }
 
 class HeadlinesReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HeadlinesWidget() }
@@ -97,9 +101,7 @@ private fun Headlines(prefs: UiPrefs, clusters: List<Cluster>) {
     val accent = ColorProvider(light.primary, dark.primary)
     val row = ColorProvider(light.surfaceContainerHighest, dark.surfaceContainerHighest)
     val wide = LocalSize.current.width >= 300.dp
-    val outline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceModifier.background(ground).cornerRadius(android.R.dimen.system_app_widget_background_radius)
-    else GlanceModifier.background(ImageProvider(R.drawable.widget_ground), colorFilter = ColorFilter.tint(ground))
-    Column(GlanceModifier.fillMaxSize().appWidgetBackground().then(outline).padding(12.dp)) {
+    Column(GlanceModifier.fillMaxSize().appWidgetBackground().then(outline(ground)).padding(12.dp)) {
         Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(R.drawable.ic_news), null, GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(accent))
             Text("Headlines", GlanceModifier.defaultWeight().padding(start = 8.dp).clickable(actionStartActivity(MainActivity.intent(context, screen = "home"))), TextStyle(ink, 16.sp, FontWeight.Bold))
@@ -119,6 +121,10 @@ private fun Headlines(prefs: UiPrefs, clusters: List<Cluster>) {
         }
     }
 }
+
+/** The [ground] of a widget in the shape that the home screen gives all of them. */
+internal fun outline(ground: ColorProvider): GlanceModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceModifier.background(ground).cornerRadius(android.R.dimen.system_app_widget_background_radius)
+else GlanceModifier.background(ImageProvider(R.drawable.widget_ground), colorFilter = ColorFilter.tint(ground))
 
 /** The arrow in the corner of the widget. */
 class RefreshNow : ActionCallback {

@@ -3,6 +3,8 @@
     <string name="read_here">Read without ads</string>
     <string name="widget_headlines">Headlines</string>
     <string name="widget_headlines_about">The top stories, as many as fit</string>
+    <string name="widget_biggest">Biggest story</string>
+    <string name="widget_biggest_about">What most publishers write about, with its picture</string>
     <string name="shortcut_search">Search</string>
     <string name="shortcut_headlines">Headlines</string>
     <string name="shortcut_saved">Saved</string>

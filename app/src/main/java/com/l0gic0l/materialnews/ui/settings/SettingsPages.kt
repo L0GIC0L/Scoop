@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.WebAsset
+import androidx.compose.material.icons.rounded.Panorama
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
@@ -123,8 +124,9 @@ internal class SettingsActions(
     val sample: () -> Unit = {},
     /** Opens what Android has to say about the app's notifications. */
     val sounds: () -> Unit = {},
-    /** Puts the widget on the home screen. */
+    /** Puts a widget on the home screen: the headlines, or the biggest story. */
     val widget: () -> Unit = {},
+    val biggest: () -> Unit = {},
     val sources: () -> Unit = {},
     val hidden: () -> Unit = {},
     /** Opens Tritomite, or the page to get it from. */
@@ -284,7 +286,10 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, h24: Boolean, versi
                     choice("Keep to read offline", Icons.Rounded.DownloadForOffline, listOf(0, 10, 25, 50), p.offline, { if (it == 0) "None" else "$it" }, "The text of the top stories, fetched with every update") { copy(offline = it) }
                     info("Last update", updated, Icons.Rounded.HourglassBottom)
                 },
-                group("On the home screen") { action("Headlines widget", "The top stories, as many as fit", Icons.Rounded.Widgets, act.widget) },
+                group("On the home screen") {
+                    action("Headlines widget", "The top stories, as many as fit", Icons.Rounded.Widgets, act.widget)
+                    action("Biggest story widget", "What most publishers write about, with its picture", Icons.Rounded.Panorama, act.biggest)
+                },
                 group("Notifications") {
                     notice("Daily briefing", "The five biggest stories once a day", Icons.Rounded.WbTwilight, p.briefing) { copy(briefing = it) }
                     time(TimeOf.BRIEFING, Icons.Rounded.Schedule, p.briefingAt, h24, p.briefing)

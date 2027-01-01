@@ -38,7 +38,7 @@ Pages for subscribers stay closed: the app blocks ads, it does not open paywalls
 
 ## In the background
 
-Updates every 30 minutes to 6 hours, stories kept for reading offline, a widget with the headlines, and three kinds of
+Updates every 30 minutes to 6 hours, stories kept for reading offline, widgets with the headlines or the biggest story and its picture, and three kinds of
 notifications: a daily briefing, big news, and what you follow. Each is off until you switch it on, and quiet hours are kept.
 
 ## Privacy

@@ -1,0 +1,2 @@
+- A new widget: the biggest story with its picture, from two cells wide
+- Put it on the home screen from Settings, under Updates and notifications
