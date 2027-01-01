@@ -75,6 +75,7 @@ for c in c l i m a t e; do adb shell input text $c; sleep 0.4; done; sleep 6
 expect "Follow climate" && tap "Follow climate"
 shot 11-search
 back; open_at following; sleep 3; shot 12-following
+expect "Notify me about climate"
 
 # Another app shares an address.
 adb shell am start -a android.intent.action.SEND -t text/plain -n "$PKG/$CODE.MainActivity" --es android.intent.extra.TEXT "https://en.wikipedia.org/wiki/Newspaper" >/dev/null

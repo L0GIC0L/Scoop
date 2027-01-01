@@ -212,8 +212,19 @@ class News(
     }
     fun unhide(words: String) = update { copy(hidden = hidden - words) }
 
-    fun follow(words: String, place: Boolean = false) = words.trim().takeIf { it.isNotEmpty() }?.let { w -> update { if (follows.any { it.words.equals(w, true) }) this else copy(follows = follows + Follow(w, place)) } } ?: Unit
+    fun follow(words: String, place: Boolean = false) = words.trim().takeIf { it.isNotEmpty() }?.let { w -> update { if (follows.any { it.words.equals(w, true) }) this else copy(follows = follows + Follow(w, place, seen = clock())) } } ?: Unit
     fun unfollow(words: String) = update { copy(follows = follows.filterNot { it.words.equals(words, true) }) }
+    /** The person looks at everything about [words] now. */
+    fun visit(words: String) = refollow(words) { copy(seen = clock()) }
+    /** Puts what is followed in the order of [words]; what is not among them comes last. */
+    fun arrangeFollows(words: List<String>) = update { copy(follows = follows.sortedBy { f -> words.indexOf(f.words).takeIf { it >= 0 } ?: words.size }) }
+    /** Switches notifications about [words] on or off. The first one that is switched on is the only one, until others are too. */
+    fun ring(words: String, on: Boolean) = update {
+        if (on && !prefs.followAlerts) copy(prefs = prefs.copy(followAlerts = true), follows = follows.map { it.copy(quiet = it.words != words) })
+        else copy(follows = follows.map { if (it.words == words) it.copy(quiet = !on) else it })
+    }
+    private fun refollow(words: String, change: Follow.() -> Follow) = update { if (follows.none { it.words.equals(words.trim(), true) }) this else copy(follows = follows.map { if (it.words.equals(words.trim(), true)) it.change() else it }) }
+
     fun follows(words: String, s: AppState = _state.value) = s.follows.any { it.words.equals(words.trim(), true) }
 
     // Stories

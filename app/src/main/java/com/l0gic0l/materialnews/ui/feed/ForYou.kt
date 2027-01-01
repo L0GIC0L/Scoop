@@ -72,7 +72,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Where the first page leads. */
-class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {}, val hidden: () -> Unit = {})
+class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {}, val hidden: () -> Unit = {}, /** Does something once the app may send notifications. */ val notify: (() -> Unit) -> Unit = { it() })
 
 /** What suits the person best, after a briefing of the five biggest stories. */
 @Composable
@@ -129,10 +129,7 @@ fun ForYouScreen(app: Model, go: Ways) {
                         val writes = state.prefs.written && there == There.READY
                         BriefingTitle(writing, writes && biggest.any { digest.wants(it, now) }, app::listenToBriefing) { app.brief() }
                         Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c, told[i]) else StoryRow(c.lead, shape, c, number = i + 1, told = told[i]) }
-                        if (told.any { it != null }) Text(
-                            "Summed up on this phone by ${digest.by ?: "a language model"}. It makes mistakes, so open a story for the facts.",
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (told.any { it != null }) ToldBy(digest.by)
                     }
                 }
                 if (near.isNotEmpty() && place != null) list("near") {
@@ -156,6 +153,13 @@ fun ForYouScreen(app: Model, go: Ways) {
         }
     }
 }
+
+/** Says who wrote. */
+@Composable
+internal fun ToldBy(name: String?) = Text(
+    "Summed up on this phone by ${name ?: "a language model"}. It makes mistakes, so open a story for the facts.",
+    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /** The heading of the briefing, with a button to hear it. Where a language model writes about it there is another one while there is [more] to write about. */
 @Composable

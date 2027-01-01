@@ -36,6 +36,7 @@ class NoticesTest {
         val f = listOf(Follow("volcano"))
         val first = due(p, follows = f)
         assertEquals("volcano", first.notices.single().title)
+        assertTrue("one without a bell", due(p, follows = listOf(Follow("volcano", quiet = true))).notices.isEmpty())
         assertTrue(due(p, first.sent, follows = f).notices.isEmpty())
         assertTrue(due(p, at = now.withHour(23), follows = f).notices.isEmpty())
     }

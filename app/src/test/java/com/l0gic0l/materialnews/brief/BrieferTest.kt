@@ -96,6 +96,39 @@ class BrieferTest {
         assertNull(news.edition.value.briefing.firstOrNull { b.digest.value.wants(it, now) })
     }
 
+    @Test fun writesOnceAWeekAboutWhatIsFollowed() = runTest {
+        val b = briefer()
+        news.refresh()
+        news.follow("Iceland volcano"); news.follow("Something nobody writes about")
+        b.weekly()
+        val week = b.digest.value.week("iceland Volcano")!!
+        assertEquals("one event is told once", 1, week.notes.size)
+        assertTrue(week.notes.first().text.startsWith("More than four thousand people left Grindavik"))
+        assertTrue(b.digest.value.week("Something nobody writes about")!!.notes.isEmpty())
+        assertTrue("nobody waits for it", pen.waits.none { it })
+        val asked = pen.asked.size
+        now += 3 * 24 * 3600
+        b.weekly()
+        assertEquals("the week is not over", asked, pen.asked.size)
+        news.flush()
+        val again = briefer(); again.weekly()
+        assertEquals("the next start knows it", week, again.digest.value.week("Iceland volcano"))
+        news.unfollow("Iceland volcano"); now += 2 * 24 * 3600
+        again.weekly()
+        assertNull("it goes with the topic", again.digest.value.week("Iceland volcano"))
+    }
+
+    @Test fun noWeekWithoutAModelOrWhenSwitchedOff() = runTest {
+        val b = briefer()
+        news.refresh(); news.follow("Iceland volcano")
+        news.prefs { copy(written = false) }; b.weekly()
+        news.prefs { copy(written = true) }; pen.state = There.NO_MODEL; b.weekly()
+        assertTrue(pen.asked.isEmpty()); assertTrue(b.digest.value.weeks.isEmpty())
+        pen.state = There.READY; pen.answer = { throw IOException("gone") }; b.weekly()
+        assertTrue(b.digest.value.weeks.isEmpty())
+        val asked = pen.asked.size; b.weekly(); assertEquals("not again at once", asked, pen.asked.size)
+    }
+
     /** A headline alone would make the model fill in the rest by itself. */
     @Test fun withoutTextNothingIsWritten() = runTest {
         web.pages = { throw IOException("down") }

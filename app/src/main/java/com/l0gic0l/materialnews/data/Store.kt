@@ -12,7 +12,13 @@ import kotlinx.serialization.Serializable
 
 /** Something followed by its words: a topic, a person, a team or a town. */
 @Serializable
-data class Follow(val words: String, val place: Boolean = false)
+data class Follow(
+    val words: String, val place: Boolean = false,
+    /** No notifications about this one. */
+    val quiet: Boolean = false,
+    /** When the person last looked at all of it, in seconds; 0 for never. */
+    val seen: Long = 0,
+)
 
 /** A story that was opened, and when. */
 @Serializable

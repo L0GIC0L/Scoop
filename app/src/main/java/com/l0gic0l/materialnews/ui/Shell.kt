@@ -75,6 +75,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -253,7 +254,8 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
         spot = s
         nav.toTab(s.route, again, afresh)
     }
-    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }, { show("hidden") }) }
+    val notify by rememberUpdatedState(rememberNotify(messages))
+    val go = remember(nav, pair) { Ways({ show("search") }, { show("settings") }, { show("topic/${Uri.encode(it)}") }, { show("source/${Uri.encode(it)}") }, { show("sources") }, { show("hidden") }) { notify(it) } }
     val cover = { c: Cluster -> app.cover(c); show("coverage") }
     val stories = StoryActions(::read, { s, c -> asked = Asked(s, c) }, app::save, cover)
 
@@ -268,7 +270,7 @@ private fun Frame(app: Model, prefs: UiPrefs, opening: MutableState<Opening?>) {
     }
     LaunchedEffect(Unit) { for (m in app.messages.produceIn(this)) launch { if (messages.tell(m.text, m.action)) m.then() } }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(app, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { app.news.refresh(); app.briefer.daily(); delay(15 * 60_000L) } } }
+    LaunchedEffect(app, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { app.news.refresh(); app.briefer.daily(); app.briefer.weekly(); delay(15 * 60_000L) } } }
 
     // Only a phone held sideways has the places at its side.
     val rail = room == Room.RAIL
