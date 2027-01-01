@@ -88,6 +88,8 @@ class News(
         @OptIn(FlowPreview::class)
         scope.launch { _state.drop(1).debounce(300).collect { s -> withContext(io) { store.save(s) } } }
         scope.launch { opened.await(); sort() }
+        // Texts of stories that are neither saved nor in the history any more.
+        scope.launch { val s = _state.value; if (s.prefs.offline == 0) withContext(io) { store.keepArticles(s.keeps()) } }
     }
 
     fun update(change: AppState.() -> AppState) = _state.update(change)
@@ -262,18 +264,30 @@ class News(
         withContext(io) { store.article(story.url) }?.let { return it }
         val html = web.page(story.url)
         val article = withContext(compute) { ArticleReader.read(html, story.url) } ?: throw IOException("This page has no text to show")
-        if (isSaved(story)) withContext(io) { store.save(article, story.url) }
+        keep(story, article)
         return article
     }
 
-    /** Keeps what the reader made of a page that had to be opened first. */
-    suspend fun keep(story: Story, article: Article) { if (isSaved(story)) withContext(io) { store.save(article, story.url) } }
+    /** Keeps the text of what was saved or read, to be read without a connection and found again. */
+    suspend fun keep(story: Story, article: Article) { if (_state.value.let { s -> isSaved(story, s) || s.history.any { it.story.url == story.url } }) withContext(io) { store.save(article, story.url) } }
+
+    /** Everything that was saved or read, with its text. It reads many files, which takes a moment. */
+    suspend fun kept(): List<Kept> = withContext(io) {
+        val s = _state.value
+        val saved = s.saved.map { it.url }.toSet()
+        (s.saved + s.history.map { it.story }).distinctBy { it.url }.map { story ->
+            ensureActive()
+            Kept(story, story.url in saved, store.article(story.url)?.blocks.orEmpty().filter { it.text.isNotEmpty() }.joinToString("\n") { it.text })
+        }
+    }
+
+    private fun AppState.keeps() = (saved + history.map { it.story }).map { it.url }
 
     /** Fetches the saved articles and the first [count] stories, to be read without a connection. */
     suspend fun download(count: Int) {
         val s = _state.value
         val wanted = (s.saved + _edition.value.forYou.take(count).map { it.lead }).distinctBy { it.url }
-        withContext(io) { store.keepArticles(wanted.map { it.url }) }
+        withContext(io) { store.keepArticles(wanted.map { it.url } + s.keeps()) }
         for (story in wanted) {
             if (withContext(io) { store.hasArticle(story.url) }) continue
             attempt {

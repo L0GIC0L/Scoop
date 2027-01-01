@@ -66,6 +66,10 @@ if [ $read = 1 ]; then
   back
 else fail "none of the first three stories could be read"; fi
 open_at saved; shot 08-saved
+tap "Search what you saved and read"; keyboard
+adb shell input text the; sleep 2
+expect "Read later" && shot 08-find-again
+back; back; open_at saved
 
 # ---- The other pages ---------------------------------------------------------------------------------------
 tap "Headlines"; sleep 2; shot 09-headlines
