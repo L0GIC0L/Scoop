@@ -585,6 +585,17 @@ class ScreensTest {
         shot("fold_briefing")
     }
 
+    @Test fun findingAgainWhatWasSaved() {
+        start(used.copy(saved = Fixtures.stories.take(3)))
+        kotlinx.coroutines.runBlocking { app.news.article(Fixtures.stories.first()) }
+        go("Saved")
+        compose.onNodeWithContentDescription("Search what you saved and read").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Words you remember").performTextInput("heavy machines")
+        untilShown("Crews with heavy machines are raising the walls"); shot("phone_find_again")
+        back()
+        compose.onNodeWithText("Read later").assertIsDisplayed()
+    }
+
     @Test fun whatTheWeekBrought() {
         pen.state = There.READY
         start()

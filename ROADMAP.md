@@ -4,15 +4,14 @@ Small releases, one idea each. The order can change. What is done is in the [rel
 
 ## Now
 
-- **1.6: What the followed topics brought.** With [Tritomite](https://github.com/L0GIC0L/Tritomite), a few sentences a week on each topic, by the same rules as the briefing: names and numbers that are not in the reports are thrown out.
+- **1.7: Find it again.** Searching the text of what was saved and read.
 
 ## Next
 
-- **1.7: Find it again.** Searching the text of what was saved and read.
+- **1.8: Yesterday and before.** Briefings of the last days to look back at.
 
 ## Later
 
-- Briefings of the last days to look back at.
 - Shared folders for saved stories, such as "Recipes" or "Work".
 - News in other languages, with publishers from more countries.
 - A widget with the picture of the biggest story.
