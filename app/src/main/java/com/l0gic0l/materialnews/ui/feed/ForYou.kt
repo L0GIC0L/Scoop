@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Interests
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Place
@@ -72,7 +73,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Where the first page leads. */
-class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {}, val hidden: () -> Unit = {}, /** Does something once the app may send notifications. */ val notify: (() -> Unit) -> Unit = { it() })
+class Ways(val search: () -> Unit = {}, val settings: () -> Unit = {}, val topic: (String) -> Unit = {}, val source: (String) -> Unit = {}, val sources: () -> Unit = {}, val hidden: () -> Unit = {}, val earlier: () -> Unit = {}, /** Does something once the app may send notifications. */ val notify: (() -> Unit) -> Unit = { it() })
 
 /** What suits the person best, after a briefing of the five biggest stories. */
 @Composable
@@ -85,6 +86,7 @@ fun ForYouScreen(app: Model, go: Ways) {
     val writing by app.briefer.writing.collectAsStateWithLifecycle()
     val there by app.briefer.pen.there.collectAsStateWithLifecycle()
     val now = LocalNow.current
+    val before = rememberEarlier(app).isNotEmpty()
     val place = state.follows.firstOrNull { it.place }
     LaunchedEffect(place, status.at) { if (place != null) app.news.search(place.words, every = 30 * 60) }
     val near = if (place == null) emptyList() else rememberAbout(app, place.words, found, edition).orEmpty().take(3)
@@ -130,6 +132,10 @@ fun ForYouScreen(app: Model, go: Ways) {
                         BriefingTitle(writing, writes && biggest.any { digest.wants(it, now) }, app::listenToBriefing) { app.brief() }
                         Stack(biggest.withIndex().toList()) { (i, c), shape -> if (i == 0) LeadRow(c.lead, shape, c, told[i]) else StoryRow(c.lead, shape, c, number = i + 1, told = told[i]) }
                         if (told.any { it != null }) ToldBy(digest.by)
+                        if (before) TextButton(go.earlier, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.End)) {
+                            Icon(Icons.Rounded.History, null, Modifier.size(18.dp))
+                            Text("Yesterday and before", Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
                 if (near.isNotEmpty() && place != null) list("near") {

@@ -96,6 +96,23 @@ class BrieferTest {
         assertNull(news.edition.value.briefing.firstOrNull { b.digest.value.wants(it, now) })
     }
 
+    @Test fun keepsTheBriefingsOfTheLastDays() = runTest {
+        val b = briefer()
+        news.refresh(); b.daily(); testScheduler.runCurrent()
+        val first = b.days.value.single()
+        assertEquals(news.edition.value.briefing.map { it.lead }, first.notes.map { it.story })
+        assertTrue(first.notes.first().text.startsWith("More than four thousand people left Grindavik"))
+        now += 24 * 3600
+        val again = briefer()
+        testScheduler.runCurrent(); news.sort(); testScheduler.runCurrent()
+        assertEquals("old stories are not today's", listOf(first), again.days.value)
+        news.refresh(); testScheduler.runCurrent()
+        assertEquals(listOf(first.day + 1, first.day), again.days.value.map { it.day })
+        now += 7 * 24 * 3600
+        news.refresh(); testScheduler.runCurrent()
+        assertTrue("a week is enough", again.days.value.none { it.day == first.day })
+    }
+
     @Test fun writesOnceAWeekAboutWhatIsFollowed() = runTest {
         val b = briefer()
         news.refresh()

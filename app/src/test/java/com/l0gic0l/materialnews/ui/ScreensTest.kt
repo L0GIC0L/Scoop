@@ -47,6 +47,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -85,6 +86,7 @@ import com.l0gic0l.materialnews.reader.Speaker
 import com.l0gic0l.materialnews.ui.adaptive.Fold
 import com.l0gic0l.materialnews.ui.story.StoryPicture
 import com.l0gic0l.materialnews.ui.theme.NewsTheme
+import java.io.File
 import java.io.IOException
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
@@ -594,6 +596,24 @@ class ScreensTest {
         untilShown("Crews with heavy machines are raising the walls"); shot("phone_find_again")
         back()
         compose.onNodeWithText("Read later").assertIsDisplayed()
+    }
+
+    private fun earlier() {
+        val today = Fixtures.NOW / 86400
+        val s = Fixtures.stories.distinctBy { it.title }
+        fun notes(from: Int) = s.drop(from).take(4).mapIndexed { i, it -> """{"story":${com.l0gic0l.materialnews.data.StateJson.encodeToString(com.l0gic0l.materialnews.news.Story.serializer(), it)},"text":"${if (i == 0) "Thousands left their homes on Friday. Scientists expect the eruption to go on for days." else ""}"}""" }.joinToString(",")
+        File(folder.root, "days.json").writeText("""{"days":[{"day":${today - 1},"notes":[${notes(0)}]},{"day":${today - 3},"notes":[${notes(4)}]}]}""")
+        start()
+        compose.waitUntil(20_000) { app.briefer.days.value.size >= 2 }
+    }
+
+    @Test fun lookingBackAtTheLastDays() {
+        earlier()
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("Yesterday and before")); shot("phone_earlier_way")
+        compose.onNodeWithText("Yesterday and before").performClick()
+        untilShown("Your briefings of the last seven days"); shot("phone_earlier")
+        compose.onNodeWithText("Yesterday").assertIsDisplayed()
+        back(); compose.onNodeWithText("Your briefings of the last seven days").assertDoesNotExist()
     }
 
     @Test fun whatTheWeekBrought() {
